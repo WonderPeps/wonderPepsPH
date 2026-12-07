@@ -3571,44 +3571,46 @@ function renderOrders(ordersToRender) {
         const productRows = orderItems.length
           ? orderItems
               .map((item) => `
-                <div class="order-product-row">
-                  <div class="order-product-main">
-  <strong class="order-product-name">${escapeHtml(item.product_name || "Product")}</strong>
+                <div class="order-product-row order-product-row-configured">
+                    <div class="order-product-summary">
+                      <div class="order-product-main">
+                        <strong class="order-product-name">${escapeHtml(item.product_name || "Product")}</strong>
 
-  ${
-    item.variant_name
-      ? `
-        <div class="tiny-note order-product-variant">
-          Variant: ${escapeHtml(item.variant_name)}
-        </div>
-      `
-      : ""
-  }
+                        ${
+                          item.variant_name
+                            ? `
+                              <div class="tiny-note order-product-variant">
+                                Variant: ${escapeHtml(item.variant_name)}
+                              </div>
+                            `
+                            : ""
+                        }
 
-  ${
-    item.variant_sku
-      ? `
-        <div class="tiny-note order-product-sku">
-          SKU: ${escapeHtml(item.variant_sku)}
-        </div>
-      `
-      : ""
-  }
+                        <div class="tiny-note order-product-quantity">
+                          Quantity: ${Number(item.quantity || 0)}
+                        </div>
 
-  ${renderOrderItemCustomizations(item)}
+                        ${
+                          item.variant_sku
+                            ? `
+                              <div class="tiny-note order-product-sku">
+                                SKU: ${escapeHtml(item.variant_sku)}
+                              </div>
+                            `
+                            : ""
+                        }
+                      </div>
 
-  <div class="tiny-note order-product-quantity">
-    Quantity: ${Number(item.quantity || 0)}
-  </div>
-</div>
-<div class="order-product-prices">
-  ${Number(item.discount_amount || 0) > 0 ? `
-    <small class="order-price-was">Was ${formatCurrency(Number(item.original_unit_price || 0) * Number(item.quantity || 0))}</small>
-    <small class="order-price-saving">${escapeHtml(item.discount_name || "Discount")} · Save ${formatCurrency(Number(item.discount_amount || 0) * Number(item.quantity || 0))}</small>
-    <small class="order-line-total-label">Line total</small>
-    <strong class="order-price-now">${formatCurrency(item.line_total || 0)}</strong>
-  ` : `<small class="order-line-total-label">Line total</small><strong class="order-price-now">${formatCurrency(item.line_total || 0)}</strong>`}
-</div>
+                      <div class="order-product-prices">
+                        ${Number(item.discount_amount || 0) > 0 ? `
+                          <small class="order-price-was">Was ${formatCurrency(Number(item.original_unit_price || 0) * Number(item.quantity || 0))}</small>
+                          <small class="order-price-saving">${escapeHtml(item.discount_name || "Discount")} · Save ${formatCurrency(Number(item.discount_amount || 0) * Number(item.quantity || 0))}</small>
+                          <small class="order-line-total-label">Line total</small>
+                          <strong class="order-price-now">${formatCurrency(item.line_total || 0)}</strong>
+                        ` : `<small class="order-line-total-label">Line total</small><strong class="order-price-now">${formatCurrency(item.line_total || 0)}</strong>`}
+                      </div>
+                    </div>
+                    ${renderOrderItemCustomizations(item)}
                 </div>
               `)
               .join("")

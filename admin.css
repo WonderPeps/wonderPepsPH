@@ -629,21 +629,23 @@
 .order-product-variant, .order-product-sku, .order-product-quantity { margin-top: 4px; overflow-wrap: anywhere; }
 .order-product-row strong { color: var(--admin-plum); }
 .order-product-prices { color: var(--admin-plum); font-weight: 800; text-align: right; white-space: nowrap; }
+.order-product-row-configured { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.order-product-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; min-width: 0; }
 .order-line-total-label { color: #8e7784; font-size: .68rem; font-weight: 650; }
-.order-config-sections { display: grid; gap: 8px; min-width: 0; margin-top: 10px; }
-.order-config-section { min-width: 0; padding: 9px 10px; border: 1px solid #f3dce5; border-radius: 10px; background: #fffafd; }
-.order-config-section h5 { margin: 0 0 7px; color: #80566b; font-size: .72rem; font-weight: 800; letter-spacing: .035em; text-transform: uppercase; }
-.order-config-options, .order-config-addons { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.order-config-options li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.order-config-sections { display: grid; gap: 8px; width: 100%; min-width: 0; margin-top: 8px; }
+.order-config-section { min-width: 0; padding-top: 8px; border-top: 1px solid #f1dce4; }
+.order-config-section h5 { margin: 0 0 3px; color: #80566b; font-size: .7rem; font-weight: 800; letter-spacing: .035em; text-transform: uppercase; }
+.order-config-options, .order-config-addons { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.order-config-options li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: baseline; gap: 12px; min-width: 0; padding: 5px 0; border-bottom: 1px solid #faedf2; }
+.order-config-options li:last-child, .order-config-addons li:last-child { border-bottom: 0; }
 .order-config-group { min-width: 0; color: #6f5967; font-size: .78rem; overflow-wrap: anywhere; }
-.order-config-choice { flex: 0 0 auto; max-width: 65%; padding: 3px 9px; border: 1px solid #f1c4d5; border-radius: 999px; background: #ffedf4; color: #a83265; font-size: .74rem; font-weight: 750; text-align: right; overflow-wrap: anywhere; }
-.order-config-addon { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; padding-top: 6px; border-top: 1px solid #f7e8ee; }
-.order-config-addon:first-child { padding-top: 0; border-top: 0; }
+.order-config-choice { min-width: 0; color: #a83265; font-size: .76rem; font-weight: 750; text-align: right; overflow-wrap: anywhere; }
+.order-config-addon { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 12px; min-width: 0; padding: 6px 0; border-bottom: 1px solid #faedf2; }
 .order-addon-name { display: grid; gap: 3px; min-width: 0; }
 .order-addon-name strong { font-size: .8rem; overflow-wrap: anywhere; }
 .order-addon-name small { color: #856e7b; font-size: .7rem; line-height: 1.35; }
 .order-addon-prices { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; }
-.order-addon-prices > span { display: grid; gap: 2px; min-width: 52px; text-align: right; }
+.order-addon-prices > span { display: grid; gap: 2px; min-width: 58px; text-align: right; }
 .order-addon-prices small { color: #927d89; font-size: .64rem; font-weight: 600; }
 .order-addon-prices strong { color: #9c3e68; font-size: .74rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .order-total-summary {
@@ -2364,11 +2366,13 @@ html { font-size: 112.5%; }
 }
 @media (max-width: 600px) {
   .order-product-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; }
+  .order-product-row-configured { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .order-product-summary { gap: 10px; }
   .order-product-prices { min-width: 0; max-width: none; }
   .order-price-saving { max-width: 100%; }
-  .order-config-addon { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .order-addon-prices { justify-content: flex-start; }
-  .order-addon-prices > span { text-align: left; }
+  .order-config-options li, .order-config-addon { gap: 8px; }
+  .order-addon-prices { gap: 5px 8px; }
+  .order-addon-prices > span { min-width: 0; }
 }
 
 .options-admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; border-bottom: 1px solid #f1d8e2; }
