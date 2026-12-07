@@ -2560,14 +2560,47 @@ html { font-size: 112.5%; }
 }
 @media (max-width: 600px) {
   .order-product-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; }
-  .order-product-row-configured { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 14px 12px 15px; }
-  .order-product-summary { gap: 10px; }
-  .order-product-prices { min-width: 0; max-width: none; }
+  .order-product-row-configured {
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 16px;
+  }
+  .order-product-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(72px, 42%);
+    align-items: start;
+    gap: 8px;
+    min-width: 0;
+  }
+  .order-product-main { min-width: 0; }
+  .order-product-prices {
+    box-sizing: border-box;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .order-price-now { overflow-wrap: anywhere; }
   .order-price-saving { max-width: 100%; }
   .order-config-sections { gap: 8px; margin-top: 10px; }
-  .order-config-section { padding: 10px; }
-  .order-config-options li { gap: 8px; }
-  .order-addon-prices { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .order-config-section { box-sizing: border-box; width: 100%; min-width: 0; padding: 10px; }
+  .order-config-options li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .order-config-group,
+  .order-config-choice,
+  .order-addon-name,
+  .order-addon-name small { min-width: 0; overflow-wrap: anywhere; }
+  .order-addon-prices { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .order-addon-prices > span {
+    min-width: 0;
+    padding: 6px 0;
+    border: 0;
+    border-bottom: 1px solid #f4e3e9;
+    border-radius: 0;
+    background: transparent;
+  }
+  .order-addon-prices > span:last-child { border-bottom: 0; }
 }
 
 .options-admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; border-bottom: 1px solid #f1d8e2; }

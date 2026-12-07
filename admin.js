@@ -3243,8 +3243,10 @@ function renderOrderItemCustomizations(item) {
               </div>
               <div class="order-addon-prices">
                 <span><small>Unit price</small><strong>${priceLabel(unitPrice)}</strong></span>
-                <span><small>Per-product total</small><strong>${priceLabel(perProductTotal)}</strong></span>
-                ${productQuantity > 1 ? `<span><small>Packing total</small><strong>${priceLabel(lineTotal)}</strong></span>` : `<span><small>Total</small><strong>${priceLabel(perProductTotal)}</strong></span>`}
+                ${productQuantity > 1
+                  ? `<span><small>Per-product total</small><strong>${priceLabel(perProductTotal)}</strong></span>
+                     <span><small>Packing total</small><strong>${priceLabel(lineTotal)}</strong></span>`
+                  : `<span><small>Total</small><strong>${priceLabel(perProductTotal)}</strong></span>`}
               </div>
             </li>`;
         }).join("")}
@@ -3605,9 +3607,9 @@ function renderOrders(ordersToRender) {
                         ${Number(item.discount_amount || 0) > 0 ? `
                           <small class="order-price-was">Was ${formatCurrency(Number(item.original_unit_price || 0) * Number(item.quantity || 0))}</small>
                           <small class="order-price-saving">${escapeHtml(item.discount_name || "Discount")} · Save ${formatCurrency(Number(item.discount_amount || 0) * Number(item.quantity || 0))}</small>
-                          <small class="order-line-total-label">Line total</small>
+                          <small class="order-line-total-label">Total</small>
                           <strong class="order-price-now">${formatCurrency(item.line_total || 0)}</strong>
-                        ` : `<small class="order-line-total-label">Line total</small><strong class="order-price-now">${formatCurrency(item.line_total || 0)}</strong>`}
+                        ` : `<small class="order-line-total-label">Total</small><strong class="order-price-now">${formatCurrency(item.line_total || 0)}</strong>`}
                       </div>
                     </div>
                     ${renderOrderItemCustomizations(item)}
