@@ -1681,11 +1681,11 @@ const itemPricing = getCartPricing(item);
 const itemPrice = itemPricing.price;
 const addonUnitTotal = getAddonUnitTotal(item);
 const optionLabels = (item.optionSelections || []).map((selection) =>
-  `${escapeHtml(selection.group_name)}: ${escapeHtml(selection.choice_name)}`);
+  `${escapeHtml(selection.group_name || "Option")}: ${escapeHtml(selection.choice_name || "")}`);
 const addonLabels = (item.addonSelections || []).map((addon) =>
-  `${escapeHtml(addon.name)} (+${formatCurrency(addon.unit_price)})`);
+  `${escapeHtml(addon.name || "Add-on")} (+${formatCurrency(addon.unit_price)})`);
       return `
-        <article class="cart-item">
+        <article class="cart-item cart-item-configured">
           <div class="cart-thumb">
             ${
               itemImage
@@ -1699,44 +1699,37 @@ const addonLabels = (item.addonSelections || []).map((addon) =>
             }
           </div>
 
-          <div>
-            <strong>${escapeHtml(product.name)}</strong>
+          <div class="cart-item-details">
+            <strong class="cart-product-name">${escapeHtml(product.name)}</strong>
 ${
   item.variantId
     ? `
-      <p class="cart-variant-name">
-        Variant: ${escapeHtml(item.variantName || "")}
-      </p>
-
+      <p class="cart-variant-name">Variant: ${escapeHtml(item.variantName || "")}</p>
     `
     : ""
 }
-
-            <p>${itemPricing.discount ? `<span class="discount-sale-price">${formatCurrency(itemPrice)}</span> <del class="discount-original-price">${formatCurrency(itemPricing.original)}</del>` : formatCurrency(itemPrice)}</p>
-            ${addonUnitTotal ? `<p class="cart-line-unit-addons">Add-ons: +${formatCurrency(addonUnitTotal)} / unit</p>` : ""}
             ${optionLabels.length || addonLabels.length ? `<div class="cart-line-options">
               ${optionLabels.map((label) => `<p>${label}</p>`).join("")}
               ${addonLabels.map((label) => `<p>${label}</p>`).join("")}
             </div>` : ""}
             ${ProductOptions.hasOptions(product.id) || item.optionSelections?.length || item.addonSelections?.length ? `<button type="button" class="secondary-button cart-edit-options" data-edit-cart-options="${escapeHtml(item.cartLineId)}">Edit options</button>` : ""}
-            <p class="cart-line-total">${formatCurrency((itemPrice + addonUnitTotal) * Number(item.quantity || 0))}</p>
-
-            <div class="qty">
-              <button
-                type="button"
-                data-cart-line-decrease="${escapeHtml(item.cartLineId)}"
-                aria-label="Decrease quantity">
-                −
-              </button>
-
-              <span>${item.quantity}</span>
-
-              <button
-                type="button"
-              data-cart-line-increase="${escapeHtml(item.cartLineId)}"
-                aria-label="Increase quantity">
-                +
-              </button>
+            <div class="cart-line-footer">
+              <div class="qty">
+                <button
+                  type="button"
+                  data-cart-line-decrease="${escapeHtml(item.cartLineId)}"
+                  aria-label="Decrease quantity">
+                  −
+                </button>
+                <span>${item.quantity}</span>
+                <button
+                  type="button"
+                  data-cart-line-increase="${escapeHtml(item.cartLineId)}"
+                  aria-label="Increase quantity">
+                  +
+                </button>
+              </div>
+              <strong class="cart-line-total">${formatCurrency((itemPrice + addonUnitTotal) * Number(item.quantity || 0))}</strong>
             </div>
           </div>
 

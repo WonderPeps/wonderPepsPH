@@ -248,9 +248,9 @@ begin
   end if;
 
   if v_checkout_key is not null then
-    select id, order_ref into v_existing_order
-    from public.orders
-    where checkout_key = v_checkout_key;
+    select existing.id, existing.order_ref into v_existing_order
+    from public.orders as existing
+    where existing.checkout_key = v_checkout_key;
     if found then
       return query select v_existing_order.id::text, v_existing_order.order_ref::text;
       return;
@@ -604,9 +604,9 @@ begin
     returning orders.id, orders.order_ref into v_order_id, v_order_ref;
   exception when unique_violation then
     if v_checkout_key is not null then
-      select id, order_ref into v_existing_order
-      from public.orders
-      where checkout_key = v_checkout_key;
+      select existing.id, existing.order_ref into v_existing_order
+      from public.orders as existing
+      where existing.checkout_key = v_checkout_key;
       if found then
         return query select v_existing_order.id::text, v_existing_order.order_ref::text;
         return;
