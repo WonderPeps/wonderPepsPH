@@ -3,7 +3,7 @@
 (() => {
   "use strict";
 
-  const mobileQuery = window.matchMedia("(max-width: 760px)");
+  const mobileQuery = window.matchMedia("(max-width: 900px)");
   const adminContent = document.getElementById("adminContent");
   const mainContent = document.querySelector(".admin-main-content");
   const header = document.querySelector(".admin-site-header");
@@ -12,6 +12,7 @@
   const sectionIds = [
     "dashboardSection", "ordersSection", "productsSection", "categoriesSection",
     "menuSection", "infoMediaSection", "shopSettingsSection", "securitySection", "discountManagementSection",
+    "productOptionsSection",
     "shippingFeesSection", "paymentMethodsSection", "addProductSection", "addMenuSection"
   ];
   const sections = sectionIds
@@ -25,6 +26,7 @@
     { title: "Courier Settings", description: "Couriers and shipping fees", icon: "♢", target: "shippingFeesSection" },
     { title: "Shop Settings", description: "Store information and appearance", icon: "⚙", target: "shopSettingsSection" },
     { title: "Discount Management", description: "Create and manage product discounts", icon: "%", target: "discountManagementSection" },
+    { title: "Options & Add-ons", description: "Manage product options and add-ons", icon: "♡", target: "productOptionsSection" },
     { title: "COA & Protocol media", description: "Upload and manage page images or videos", icon: "▧", target: "infoMediaSection" },
     { title: "Change Password", description: "Admin account security", icon: "♡", target: "securitySection" },
     { title: "Add menu item", description: "Create a new storefront link", icon: "＋", target: "addMenuSection" },
@@ -153,7 +155,8 @@
   }
 
   ["menuSection", "paymentMethodsSection", "shippingFeesSection", "shopSettingsSection",
-    "infoMediaSection", "securitySection", "addMenuSection", "discountManagementSection"].forEach((id) => {
+    "infoMediaSection", "securitySection", "addMenuSection", "discountManagementSection",
+    "productOptionsSection"].forEach((id) => {
     const section = document.getElementById(id);
     if (section) addBackButton(section, "menu");
   });

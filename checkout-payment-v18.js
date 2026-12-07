@@ -96,6 +96,7 @@ const orderNotesField = document.querySelector("#orderNotesField");
 const checkoutTotalRow = document.querySelector("#checkoutTotalRow");
 const proceedPaymentButton = document.querySelector("#proceedPaymentButton");
 const checkoutFormError = document.querySelector("#checkoutFormError");
+const checkoutOrderSummary = document.querySelector("#checkoutOrderSummary");
 const paymentStepDialog = document.querySelector("#paymentStepDialog");
 const paymentStepContent = document.querySelector("#paymentStepContent");
 
@@ -157,6 +158,31 @@ const successExternalMessage = document.querySelector("#successExternalMessage")
 const successExternalLink = document.querySelector("#successExternalLink");
 const closeSuccess = document.querySelector("#closeSuccess");
 const CART_STORAGE_KEY = "wonderPepsCart";
+const CHECKOUT_ATTEMPT_STORAGE_KEY = "wonderPepsCheckoutAttempt";
+
+function invalidateCheckoutAttempt() {
+  localStorage.removeItem(CHECKOUT_ATTEMPT_STORAGE_KEY);
+}
+
+function getCheckoutAttempt() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(CHECKOUT_ATTEMPT_STORAGE_KEY) || "null");
+    if (stored?.key && stored?.orderRef) return stored;
+  } catch (error) {
+    console.error("Unable to load saved checkout attempt:", error);
+  }
+  const attempt = {
+    key: globalThis.crypto?.randomUUID?.() ||
+      "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
+        const random = Math.random() * 16 | 0;
+        return (character === "x" ? random : (random & 3 | 8)).toString(16);
+      }),
+    orderRef: createOrderReference(),
+    receiptPath: null
+  };
+  localStorage.setItem(CHECKOUT_ATTEMPT_STORAGE_KEY, JSON.stringify(attempt));
+  return attempt;
+}
 
 function loadSavedCart() {
   try {
@@ -186,11 +212,13 @@ function saveCart() {
 function clearSavedCart() {
   cart = [];
   localStorage.removeItem(CART_STORAGE_KEY);
+  invalidateCheckoutAttempt();
 }
 let selectedCategory = "All";
 let products = [];
 let productVariants = [];
 let storefrontDiscounts = [];
+let productOptionsUnavailable = false;
 let productSoldCounts = new Map();
 let activeVariantProduct = null;
 let selectedVariant = null;
@@ -478,51 +506,73 @@ if (heroImage && heroFallback) {
 
 async function loadProducts() {
   const grid = productGrid || document.getElementById("favoritesGrid");
-   grid.innerHTML = `
-   <p class="empty">Loading products...</p>
-`;
+  if (!grid) return;
+  grid.innerHTML = `<p class="empty">Loading products...</p>`;
+
+  let results;
+  try {
+    results = await Promise.all([
+      supabaseClient
+        .from("products")
+        .select("id,name,price,stock,cod_fee,category,badge,image_url,description,is_visible,created_at")
+        .eq("is_visible", true)
+        .order("created_at", { ascending: false }),
+      supabaseClient
+        .from("product_variants")
+        .select("id,product_id,name,price,stock,cod_fee,badge,sku,image_url,is_active,is_default,sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true }),
+      // This RPC returns aggregate totals only, so no customer/order details are
+      // exposed to storefront visitors. See supabase-sold-counts.sql.
+      supabaseClient.rpc("get_product_sold_counts"),
+      supabaseClient
+        .from("discount_campaigns")
+        .select("id,name,product_id,variant_id,discount_type,discount_value,starts_at,ends_at,is_active,created_at")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+    ]);
+  } catch (error) {
+    console.error("Could not load storefront catalog:", error);
+    products = [];
+    productVariants = [];
+    storefrontDiscounts = [];
+    productOptionsUnavailable = true;
+    showCatalogLoadError(grid, error.message || "Please check your connection and try again.");
+    return;
+  }
 
   const [
     { data: productData, error: productError },
     { data: variantData, error: variantError },
     { data: soldData, error: soldError },
     { data: discountData, error: discountError }
-  ] = await Promise.all([
-    supabaseClient
-      .from("products")
-      .select("*")
-      .eq("is_visible", true)
-      .order("created_at", { ascending: false }),
-
-    supabaseClient
-      .from("product_variants")
-      .select("*")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true }),
-
-    // This RPC returns aggregate totals only, so no customer/order details are
-    // exposed to storefront visitors. See supabase-sold-counts.sql.
-    supabaseClient.rpc("get_product_sold_counts"),
-    supabaseClient.from("discount_campaigns").select("id,name,product_id,variant_id,discount_type,discount_value,starts_at,ends_at,is_active").eq("is_active", true)
-  ]);
-  if (productError) {
-     grid.innerHTML = `
-      <p class="empty">
-        Could not load products: ${escapeHtml(productError.message)}
-      </p>
-    `;
+  ] = results;
+  const catalogError = productError || variantError || discountError;
+  if (catalogError) {
+    console.error("Could not load storefront catalog:", catalogError);
+    products = [];
+    productVariants = [];
+    storefrontDiscounts = [];
+    productOptionsUnavailable = true;
+    const errors = [
+      productError && `products: ${productError.message}`,
+      variantError && `variants: ${variantError.message}`,
+      discountError && `discounts: ${discountError.message}`
+    ].filter(Boolean);
+    showCatalogLoadError(grid, errors.join(" · "));
     return;
   }
 
-  if (variantError) {
-    console.error(
-      "Could not load product variants:",
-      variantError.message
-    );
-  }
-
   productVariants = variantData || [];
-  storefrontDiscounts = discountError ? [] : (discountData || []);
+  storefrontDiscounts = discountData || [];
+  try {
+    await ProductOptions.load((productData || []).map((product) => product.id));
+    productOptionsUnavailable = false;
+  } catch (error) {
+    productOptionsUnavailable = true;
+    console.error("Could not load product options and add-ons:", error.message);
+    showStoreNotice("Product options are temporarily unavailable. Please refresh before ordering.", "warning");
+  }
   productSoldCounts = new Map(
     (soldError ? [] : soldData || []).map((row) => [
       String(row.product_id),
@@ -566,6 +616,14 @@ if (typeof renderFavoritesDrawer === "function") {
 if (typeof updateFavoritesBadge === "function") {
     updateFavoritesBadge();
 }
+}
+function showCatalogLoadError(grid, message) {
+  grid.innerHTML = `
+    <div class="catalog-load-error" role="alert">
+      <p>We couldn't load the product catalog. ${escapeHtml(message)}</p>
+      <button class="secondary-button" type="button" data-retry-catalog>Try again</button>
+    </div>`;
+  grid.querySelector("[data-retry-catalog]")?.addEventListener("click", () => loadProducts());
 }
 function getProductVariants(productId) {
   return productVariants.filter(
@@ -688,6 +746,7 @@ function renderProducts(list, grid = productGrid) {
     .map((product) => {
       const variants = getProductVariants(product.id);
       const hasVariants = variants.length > 0;
+      const hasProductOptions = ProductOptions.hasOptions(product.id);
       const soldCount = productSoldCounts.get(String(product.id)) || 0;
       const productBadge = String(product.badge || "").trim().slice(0, 24);
 const displayedStock = hasVariants
@@ -760,7 +819,7 @@ ${productBadge ? `<span class="product-badge">${productBadge}</span>` : ""}
             </div>
 
             <button
-              class="add-button"
+              class="add-button ${hasProductOptions ? "choose-options-button" : ""}"
               type="button"
               data-add-product="${product.id}"
               ${displayedStock < 1 ? "disabled" : ""}
@@ -768,7 +827,9 @@ ${productBadge ? `<span class="product-badge">${productBadge}</span>` : ""}
               ${
                 displayedStock < 1
                   ? "Out of stock"
-                  : hasVariants
+                  : hasProductOptions
+                    ? "Choose Options"
+                    : hasVariants
                     ? "Choose variant"
                     : "Add to bag"
               }
@@ -792,6 +853,8 @@ ${productBadge ? `<span class="product-badge">${productBadge}</span>` : ""}
 
         if (variants.length) {
           openVariantSelector(product, button);
+        } else if (ProductOptions.hasOptions(product.id)) {
+          openProductOptions(product, null, button);
         } else {
           addToCart(product.id, button);
         }
@@ -1045,6 +1108,117 @@ function getCartItem(productId, variantId = null) {
 function getProductById(id) {
   return products.find((product) => String(product.id) === String(id));
 }
+
+function getCartConfigurationKey(item) {
+  const options = (item.optionSelections || [])
+    .map((selection) => `${selection.group_id}:${selection.choice_id}`).sort();
+  const addons = (item.addonSelections || [])
+    .map((selection) => `${selection.addon_id}:${selection.quantity == null ? 1 : Number(selection.quantity)}`)
+    .sort();
+  return JSON.stringify([options, addons]);
+}
+
+function getAddonUnitTotal(item) {
+  return roundToTwo((item.addonSelections || []).reduce(
+    (total, addon) => {
+      const quantity = addon.quantity == null ? 1 : Number(addon.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return total;
+      return total + Math.max(0, Number(addon.unit_price || 0)) * quantity;
+    }, 0
+  ));
+}
+
+function getCartLineId() {
+  return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function addConfiguredItem(product, variant, selection, sourceButton = null) {
+  const variantId = variant?.id || null;
+  const stock = variant
+    ? Number(variant.stock || 0)
+    : Number(product.stock || 0);
+  const quantityInCart = cart.reduce((total, item) =>
+    String(item.productId) === String(product.id) &&
+    String(item.variantId || "") === String(variantId || "")
+      ? total + Number(item.quantity || 0) : total, 0);
+  if (quantityInCart + selection.quantity > stock) {
+    showStoreNotice("You cannot add more than the available stock.", "warning");
+    return;
+  }
+
+  const candidate = {
+    productId: product.id,
+    variantId,
+    variantName: variant?.name || null,
+    variantSku: variant?.sku || null,
+    unitPrice: variant ? Number(variant.price || 0) : Number(product.price || 0),
+    imageUrl: variant?.image_url || product.image_url || null,
+    optionSelections: selection.optionSelections,
+    addonSelections: selection.addonSelections,
+    quantity: selection.quantity
+  };
+  invalidateCheckoutAttempt();
+  const key = getCartConfigurationKey(candidate);
+  const existing = cart.find((item) =>
+    String(item.productId) === String(candidate.productId) &&
+    String(item.variantId || "") === String(candidate.variantId || "") &&
+    getCartConfigurationKey(item) === key);
+  if (existing) {
+    existing.quantity = Number(existing.quantity || 0) + candidate.quantity;
+  } else {
+    candidate.cartLineId = getCartLineId();
+    cart.push(candidate);
+  }
+  saveCart();
+  renderCart();
+  showAddedToBag(`${product.name}${variant ? ` - ${variant.name}` : ""}`);
+  animateBag();
+  if (sourceButton) flyHeartToBag(sourceButton);
+}
+
+function openProductOptions(product, variant = null, sourceButton = null, existingItem = null) {
+  ProductOptions.open(product, {
+    quantity: existingItem ? existingItem.quantity : 1,
+    stock: variant ? variant.stock : product.stock,
+    variantName: variant?.name || existingItem?.variantName || null,
+    optionSelections: existingItem?.optionSelections || [],
+    addonSelections: existingItem?.addonSelections || []
+  }, (selection) => {
+    if (existingItem) {
+      const current = cart.find((item) => String(item.cartLineId) === String(existingItem.cartLineId));
+      if (!current) return;
+      const stock = variant ? Number(variant.stock || 0) : Number(product.stock || 0);
+      const otherQuantity = cart.reduce((total, item) =>
+        item !== current &&
+        String(item.productId) === String(current.productId) &&
+        String(item.variantId || "") === String(current.variantId || "")
+          ? total + Number(item.quantity || 0) : total, 0);
+      if (otherQuantity + selection.quantity > stock) {
+        showStoreNotice("You cannot configure more than the available stock.", "warning");
+        return;
+      }
+      invalidateCheckoutAttempt();
+      current.optionSelections = selection.optionSelections;
+      current.addonSelections = selection.addonSelections;
+      current.quantity = selection.quantity;
+      const newKey = getCartConfigurationKey(current);
+      const duplicate = cart.find((item) =>
+        item !== current &&
+        String(item.productId) === String(current.productId) &&
+        String(item.variantId || "") === String(current.variantId || "") &&
+        getCartConfigurationKey(item) === newKey);
+      if (duplicate) {
+        duplicate.quantity += current.quantity;
+        cart = cart.filter((item) => item !== current);
+      }
+      saveCart();
+      renderCart();
+      return;
+    }
+    addConfiguredItem(product, variant, selection, sourceButton);
+  });
+}
+
 function addSelectedVariantToCart() {
   if (!activeVariantProduct || !selectedVariant) {
     variantDialogError.textContent =
@@ -1057,6 +1231,15 @@ function addSelectedVariantToCart() {
   if (availableStock < 1) {
     variantDialogError.textContent =
       "This variant is currently out of stock.";
+    return;
+  }
+
+  if (ProductOptions.hasOptions(activeVariantProduct.id)) {
+    const product = activeVariantProduct;
+    const variant = selectedVariant;
+    const sourceButton = variantSourceButton;
+    closeVariantSelector();
+    openProductOptions(product, variant, sourceButton);
     return;
   }
 
@@ -1078,6 +1261,7 @@ function addSelectedVariantToCart() {
     return;
   }
 
+  invalidateCheckoutAttempt();
   if (existingItem) {
     existingItem.quantity = requestedTotal;
   } else {
@@ -1171,6 +1355,7 @@ function addToCart(productId, sourceButton = null) {
     return;
   }
 
+  invalidateCheckoutAttempt();
   if (existingItem) {
     existingItem.quantity += 1;
   } else {
@@ -1188,31 +1373,25 @@ saveCart();
   }
 }
 
-function removeCartItem(productId, variantId = null) {
-  cart = cart.filter(
-    (item) =>
-      !(
-        String(item.productId) === String(productId) &&
-        String(item.variantId || "") === String(variantId || "")
-      )
-  );
-
+function removeCartLine(cartLineId) {
+  invalidateCheckoutAttempt();
+  cart = cart.filter((item) => String(item.cartLineId) !== String(cartLineId));
   saveCart();
   renderCart();
 }
 
-function changeQuantity(productId, variantId, amount) {
-  const item = getCartItem(productId, variantId);
+function changeCartLineQuantity(cartLineId, amount) {
+  const item = cart.find((entry) => String(entry.cartLineId) === String(cartLineId));
 
   if (!item) return;
 
-  const product = getProductById(productId);
+  const product = getProductById(item.productId);
 
   if (!product) return;
 
   const stock = item.variantId
     ? Number(
-        getProductVariants(productId).find(
+        getProductVariants(item.productId).find(
           (variant) =>
             String(variant.id) === String(item.variantId)
         )?.stock || 0
@@ -1222,11 +1401,16 @@ function changeQuantity(productId, variantId, amount) {
   const newQuantity = Number(item.quantity || 0) + amount;
 
   if (newQuantity < 1) {
-    removeCartItem(productId, variantId);
+    removeCartLine(cartLineId);
     return;
   }
 
-  if (newQuantity > stock) {
+  const otherQuantity = cart.reduce((total, entry) =>
+    entry !== item &&
+    String(entry.productId) === String(item.productId) &&
+    String(entry.variantId || "") === String(item.variantId || "")
+      ? total + Number(entry.quantity || 0) : total, 0);
+  if (newQuantity + otherQuantity > stock) {
     showStoreNotice(
       "You already have the maximum available quantity in your bag. Please check your bag.",
       "warning",
@@ -1235,6 +1419,7 @@ function changeQuantity(productId, variantId, amount) {
     return;
   }
 
+  invalidateCheckoutAttempt();
   item.quantity = newQuantity;
 saveCart();
 renderCart();
@@ -1247,7 +1432,7 @@ function calculateSubtotal() {
     if (!product) return total;
 
     const pricing = getCartPricing(item);
-return total + pricing.price * Number(item.quantity || 0);
+return total + (pricing.price + getAddonUnitTotal(item)) * Number(item.quantity || 0);
   }, 0);
 }
 
@@ -1446,15 +1631,57 @@ function updateCheckoutTotal() {
   }
 }
 
+function cartHasMissingRequiredOptions() {
+  if (productOptionsUnavailable) return true;
+  return cart.some((item) => {
+    if (!ProductOptions.refreshCartItem(item)) return true;
+    const requiredGroups = ProductOptions.getForProduct(item.productId).groups
+      .filter((group) => group.is_required);
+    return requiredGroups.some((group) =>
+      !(item.optionSelections || []).some((selection) =>
+        String(selection.group_id) === String(group.id) && selection.choice_id));
+  });
+}
+
+function renderCheckoutOrderSummary() {
+  if (!checkoutOrderSummary) return;
+  if (!cart.length) {
+    checkoutOrderSummary.innerHTML = '<p class="tiny-note">Your bag is empty.</p>';
+    return;
+  }
+  checkoutOrderSummary.innerHTML = cart.map((item) => {
+    const product = getProductById(item.productId);
+    if (!product) return "";
+    const basePrice = getCartPricing(item).price;
+    const addonTotal = getAddonUnitTotal(item);
+    const options = (item.optionSelections || []).map((selection) =>
+      `${escapeHtml(selection.group_name)}: ${escapeHtml(selection.choice_name)}`);
+    const selectedAddons = (item.addonSelections || []).map((addon) =>
+      `${escapeHtml(addon.name)} × ${addon.quantity == null ? 1 : Number(addon.quantity)} (+${formatCurrency(addon.unit_price)} each)`);
+    const addonQuantityNote = Number(item.quantity || 0) > 1 && selectedAddons.length
+      ? `<span class="checkout-summary-details">Add-on quantities are per product unit; applied to ${Number(item.quantity)} units.</span>`
+      : "";
+    return `<article class="checkout-summary-item">
+      <div><strong>${escapeHtml(product.name)} × ${Number(item.quantity || 0)}</strong><strong>${formatCurrency((basePrice + addonTotal) * Number(item.quantity || 0))}</strong></div>
+      ${item.variantName ? `<span class="checkout-summary-details">Variant: ${escapeHtml(item.variantName)}</span>` : ""}
+      ${options.length ? `<span class="checkout-summary-details">${options.join(" · ")}</span>` : ""}
+      ${selectedAddons.length ? `<span class="checkout-summary-details checkout-summary-addon">Add-ons: ${selectedAddons.join(" · ")}</span>` : ""}
+      ${addonQuantityNote}
+    </article>`;
+  }).join("");
+}
+
 function renderCart() {
   const validItems = cart.filter((item) =>
     getProductById(item.productId)
   );
 
   cart = validItems;
+  const invalidOptionSelections = cart.some((item) => !ProductOptions.refreshCartItem(item));
+  cart.forEach((item) => { item.cartLineId ||= getCartLineId(); });
 saveCart();
   const totalQuantity = cart.reduce(
-    (total, item) => total + item.quantity,
+    (total, item) => total + Number(item.quantity || 0),
     0
   );
 
@@ -1467,6 +1694,7 @@ saveCart();
     cartSubtotal.textContent = formatCurrency(0);
     checkoutButton.disabled = true;
     updateCheckoutTotal();
+    renderCheckoutOrderSummary();
     return;
   }
 
@@ -1481,8 +1709,16 @@ saveCart();
 
 const itemPricing = getCartPricing(item);
 const itemPrice = itemPricing.price;
+const addonUnitTotal = getAddonUnitTotal(item);
+const optionLabels = (item.optionSelections || []).map((selection) =>
+  `${escapeHtml(selection.group_name || "Option")}: ${escapeHtml(selection.choice_name || "")}`);
+const addonLabels = (item.addonSelections || []).map((addon) =>
+  `${escapeHtml(addon.name || "Add-on")} × ${addon.quantity == null ? 1 : Number(addon.quantity)} (+${formatCurrency(addon.unit_price)} each)`);
+const addonQuantityNote = Number(item.quantity || 0) > 1 && addonLabels.length
+  ? `<p>Add-on quantities are per product unit; applied to ${Number(item.quantity)} units.</p>`
+  : "";
       return `
-        <article class="cart-item">
+        <article class="cart-item cart-item-configured">
           <div class="cart-thumb">
             ${
               itemImage
@@ -1496,47 +1732,45 @@ const itemPrice = itemPricing.price;
             }
           </div>
 
-          <div>
-            <strong>${escapeHtml(product.name)}</strong>
+          <div class="cart-item-details">
+            <strong class="cart-product-name">${escapeHtml(product.name)}</strong>
 ${
   item.variantId
     ? `
-      <p class="cart-variant-name">
-        Variant: ${escapeHtml(item.variantName || "")}
-      </p>
-
+      <p class="cart-variant-name">Variant: ${escapeHtml(item.variantName || "")}</p>
     `
     : ""
 }
-
-            <p>${itemPricing.discount ? `<span class="discount-sale-price">${formatCurrency(itemPrice)}</span> <del class="discount-original-price">${formatCurrency(itemPricing.original)}</del>` : formatCurrency(itemPrice)}</p>
-
-            <div class="qty">
-              <button
-                type="button"
-                data-decrease-product="${product.id}"
-                data-decrease-variant="${item.variantId || ""}"
-                aria-label="Decrease quantity">
-                −
-              </button>
-
-              <span>${item.quantity}</span>
-
-              <button
-                type="button"
-              data-increase-product="${product.id}"
-              data-increase-variant="${item.variantId || ""}"  
-                aria-label="Increase quantity">
-                +
-              </button>
+            ${optionLabels.length || addonLabels.length ? `<div class="cart-line-options">
+              ${optionLabels.map((label) => `<p>${label}</p>`).join("")}
+              ${addonLabels.map((label) => `<p>${label}</p>`).join("")}
+              ${addonQuantityNote}
+            </div>` : ""}
+            ${ProductOptions.hasOptions(product.id) || item.optionSelections?.length || item.addonSelections?.length ? `<button type="button" class="secondary-button cart-edit-options" data-edit-cart-options="${escapeHtml(item.cartLineId)}">Edit options</button>` : ""}
+            <div class="cart-line-footer">
+              <div class="qty">
+                <button
+                  type="button"
+                  data-cart-line-decrease="${escapeHtml(item.cartLineId)}"
+                  aria-label="Decrease quantity">
+                  −
+                </button>
+                <span>${item.quantity}</span>
+                <button
+                  type="button"
+                  data-cart-line-increase="${escapeHtml(item.cartLineId)}"
+                  aria-label="Increase quantity">
+                  +
+                </button>
+              </div>
+              <strong class="cart-line-total">${formatCurrency((itemPrice + addonUnitTotal) * Number(item.quantity || 0))}</strong>
             </div>
           </div>
 
           <button
   class="icon-button"
   type="button"
-  data-remove-product="${product.id}"
-  data-remove-variant="${item.variantId || ""}"
+  data-remove-cart-line="${escapeHtml(item.cartLineId)}"
   aria-label="Remove product"
 >
   ×
@@ -1549,49 +1783,51 @@ ${
   cartSubtotal.textContent =
     formatCurrency(calculateSubtotal());
 
-  checkoutButton.disabled = false;
+  const missingRequiredOptions = cartHasMissingRequiredOptions();
+  checkoutButton.disabled = missingRequiredOptions;
+  if (missingRequiredOptions) {
+    cartItems.insertAdjacentHTML("beforeend", `<p class="product-options-error">${productOptionsUnavailable
+      ? "Product options could not be verified. Please refresh and try again."
+      : invalidOptionSelections
+        ? "A saved option is no longer available. Edit or remove that cart item before checkout."
+        : "Choose the required options for each product before checkout."}</p>`);
+  }
   updateCheckoutTotal();
+  renderCheckoutOrderSummary();
 
   cartItems
-    .querySelectorAll("[data-decrease]")
-    .forEach((button) => {
-      button.addEventListener("click", () => {
-        changeQuantity(button.dataset.decrease, -1);
-      });
-    });
-
-  cartItems
-  .querySelectorAll("[data-increase-product]")
+  .querySelectorAll("[data-cart-line-increase]")
   .forEach((button) => {
     button.addEventListener("click", () => {
-      changeQuantity(
-        button.dataset.increaseProduct,
-        button.dataset.increaseVariant || null,
-        1
-      );
+      changeCartLineQuantity(button.dataset.cartLineIncrease, 1);
     });
   });
 
 cartItems
-  .querySelectorAll("[data-decrease-product]")
+  .querySelectorAll("[data-cart-line-decrease]")
   .forEach((button) => {
     button.addEventListener("click", () => {
-      changeQuantity(
-        button.dataset.decreaseProduct,
-        button.dataset.decreaseVariant || null,
-        -1
-      );
+      changeCartLineQuantity(button.dataset.cartLineDecrease, -1);
     });
   });
 
 cartItems
-  .querySelectorAll("[data-remove-product]")
+  .querySelectorAll("[data-remove-cart-line]")
   .forEach((button) => {
     button.addEventListener("click", () => {
-      removeCartItem(
-        button.dataset.removeProduct,
-        button.dataset.removeVariant || null
-      );
+      removeCartLine(button.dataset.removeCartLine);
+    });
+  });
+
+  cartItems.querySelectorAll("[data-edit-cart-options]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const item = cart.find((entry) => String(entry.cartLineId) === button.dataset.editCartOptions);
+      const product = item && getProductById(item.productId);
+      if (!item || !product) return;
+      const variant = item.variantId
+        ? getProductVariants(item.productId).find((entry) => String(entry.id) === String(item.variantId))
+        : null;
+      openProductOptions(product, variant, null, item);
     });
   });
 }
@@ -1884,17 +2120,15 @@ async function uploadCustomerReceipt(file) {
   return storagePath;
 }
 
-async function deleteUploadedReceipt(storagePath) {
-  if (!storagePath) {
+function openPaymentStep() {
+  if (cartHasMissingRequiredOptions()) {
+    showCheckoutError("Choose the required product options before continuing.");
+    checkoutDialog.close();
+    openCart();
+    renderCart();
     return;
   }
 
-  await supabaseClient.storage
-    .from("payment-receipts")
-    .remove([storagePath]);
-}
-
-function openPaymentStep() {
   if (!selectedShippingMethod) {
     showCheckoutError("Please choose a shipping option to continue.");
     shippingMethodOptions?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -2076,6 +2310,10 @@ async function submitOrder() {
     showStoreNotice("Your bag is empty.");
     return;
   }
+  if (cartHasMissingRequiredOptions()) {
+    showCheckoutError("Choose the required product options before placing your order.");
+    return;
+  }
 
   const submitButton = paymentStepContinueButton;
 
@@ -2084,12 +2322,11 @@ async function submitOrder() {
     submitButton.textContent = "Uploading…";
   }
 
-  let uploadedReceiptPath = null;
-
   try {
     const formData = new FormData(checkoutForm);
 
-    const reference = createOrderReference();
+    const checkoutAttempt = getCheckoutAttempt();
+    const reference = checkoutAttempt.orderRef;
     const shippingFee = getSelectedShippingFee();
     const subtotal = calculateSubtotal();
     const customerName = String(formData.get("name") || "").trim();
@@ -2153,11 +2390,13 @@ const formattedAddress = [
       return;
     }
 
-    if (requiresReceipt && paymentStepReceiptFile) {
-      uploadedReceiptPath = await uploadCustomerReceipt(paymentStepReceiptFile);
+    if (requiresReceipt && !checkoutAttempt.receiptPath && paymentStepReceiptFile) {
+      checkoutAttempt.receiptPath = await uploadCustomerReceipt(paymentStepReceiptFile);
+      localStorage.setItem(CHECKOUT_ATTEMPT_STORAGE_KEY, JSON.stringify(checkoutAttempt));
     }
 
     const orderData = {
+      checkout_key: checkoutAttempt.key,
       order_ref: reference,
       customer_name: customerName,
 customer_username: customerUsername || null,
@@ -2172,8 +2411,11 @@ street,
 house_unit: houseUnit,
 zipcode: zipcode || null,
       payment_method: paymentMethodName,
+      payment_method_id: selectedPaymentMethod?.id || null,
       shipping_method: selectedShippingMethod?.name || null,
+      shipping_method_id: selectedShippingMethod?.id || null,
       shipping_method_type: selectedShippingMethod?.method_type || null,
+      shipping_fee_id: selectedShippingFee?.id || null,
       notes: String(formData.get("notes") || "").trim() || null,
       shipping_fee: shippingFee,
       payment_fee: codFee,
@@ -2181,9 +2423,9 @@ zipcode: zipcode || null,
       total,
       amount_paid: amountDueNow,
       payment_status: "Pending",
-      receipt_image: uploadedReceiptPath,
+      receipt_image: checkoutAttempt.receiptPath,
       reference_number: referenceNumber || null,
-      paid_at: uploadedReceiptPath ? new Date().toISOString() : null,
+      paid_at: checkoutAttempt.receiptPath ? new Date().toISOString() : null,
       status: "Pending"
     };
 
@@ -2212,7 +2454,9 @@ zipcode: zipcode || null,
 
     unit_price: getCartPricing(item).price,
     quantity: Number(item.quantity || 0),
-    line_total: getCartPricing(item).price * Number(item.quantity || 0)
+    line_total: (getCartPricing(item).price + getAddonUnitTotal(item)) * Number(item.quantity || 0),
+    option_selections: item.optionSelections || [],
+    addon_selections: item.addonSelections || []
   };
 });
 
@@ -2225,9 +2469,6 @@ zipcode: zipcode || null,
       .single();
 
     if (orderError) {
-      if (uploadedReceiptPath) {
-        await deleteUploadedReceipt(uploadedReceiptPath);
-      }
       throw orderError;
     }
 
@@ -2250,9 +2491,6 @@ resetCheckoutState();
     successDialog.showModal();
   } catch (error) {
     console.error("Checkout error:", error);
-    if (uploadedReceiptPath) {
-      await deleteUploadedReceipt(uploadedReceiptPath);
-    }
     const errorMessage = `We could not place your order right now. ${error?.message || "Please try again."}`;
     showPaymentStepFeedback(errorMessage);
     showCheckoutError(errorMessage);
