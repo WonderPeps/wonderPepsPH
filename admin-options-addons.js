@@ -10,6 +10,11 @@
   const money = (value) => new Intl.NumberFormat("en-PH", {
     style: "currency", currency: "PHP", maximumFractionDigits: 2
   }).format(Number(value || 0));
+  const createRecordId = () => globalThis.crypto?.randomUUID?.() ||
+    "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
+      const random = Math.random() * 16 | 0;
+      return (character === "x" ? random : (random & 3 | 8)).toString(16);
+    });
   let products = [];
   let optionGroups = [];
   let optionChoices = [];
@@ -290,55 +295,38 @@
     addonForm.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  async function saveAssignments(table, key, id, productIds) {
-    const { error: deleteError } = await supabaseClient.from(table).delete().eq(key, id);
-    if (deleteError) throw deleteError;
-    if (!productIds.length) return;
-    const rows = productIds.map((productId) => ({ [key]: id, product_id: productId }));
-    const { error } = await supabaseClient.from(table).insert(rows);
-    if (error) throw error;
-  }
-
   groupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     setStatus("Saving option group…");
     try {
-      const choices = [...groupForm.querySelectorAll(".options-choice-row")].map((row, index) => ({
-        id: row.dataset.choiceId || undefined,
-        name: row.querySelector("[data-choice-name]").value.trim(),
-        sort_order: Number(row.querySelector("[data-choice-order]").value || index)
-      }));
+      const choices = [...groupForm.querySelectorAll(".options-choice-row")].map((row, index) => {
+        const id = row.dataset.choiceId.trim();
+        return {
+          ...(id ? { id } : {}),
+          name: row.querySelector("[data-choice-name]").value.trim(),
+          sort_order: Number(row.querySelector("[data-choice-order]").value || index)
+        };
+      });
       if (!choices.length || choices.some((choice) => !choice.name)) throw new Error("Add at least one named choice.");
       const duplicateNames = choices.map((choice) => choice.name.toLowerCase());
       if (new Set(duplicateNames).size !== duplicateNames.length) throw new Error("Choice names must be unique within a group.");
       if (!selectedGroupProducts.size) throw new Error("Assign the option group to at least one product.");
+      const groupId = groupForm.elements.id.value || createRecordId();
+      groupForm.elements.id.value = groupId;
       const payload = {
+        id: groupId,
         name: groupForm.elements.name.value.trim(),
         description: groupForm.elements.description.value.trim() || null,
         is_required: groupForm.elements.is_required.checked,
         is_enabled: groupForm.elements.is_enabled.checked,
         sort_order: Number(groupForm.elements.sort_order.value || 0)
       };
-      const id = groupForm.elements.id.value;
-      const saved = id
-        ? await supabaseClient.from("product_option_groups").update(payload).eq("id", id).select("id").single()
-        : await supabaseClient.from("product_option_groups").insert(payload).select("id").single();
-      if (saved.error) throw saved.error;
-      const groupId = saved.data.id;
-      const previousChoiceIds = optionChoices
-        .filter((choice) => String(choice.group_id) === String(groupId))
-        .map((choice) => String(choice.id));
-      const retainedChoiceIds = new Set(choices.filter((choice) => choice.id).map((choice) => String(choice.id)));
-      const removedChoiceIds = previousChoiceIds.filter((choiceId) => !retainedChoiceIds.has(choiceId));
-      if (removedChoiceIds.length) {
-        const { error: deleteChoicesError } = await supabaseClient.from("product_option_choices")
-          .delete().in("id", removedChoiceIds);
-        if (deleteChoicesError) throw deleteChoicesError;
-      }
-      const { error: choiceError } = await supabaseClient.from("product_option_choices")
-        .upsert(choices.map((choice) => ({ ...choice, group_id: groupId, is_enabled: true })));
-      if (choiceError) throw choiceError;
-      await saveAssignments("product_option_group_products", "group_id", groupId, [...selectedGroupProducts]);
+      const { error } = await supabaseClient.rpc("save_product_option_group", {
+        p_group: payload,
+        p_choices: choices,
+        p_product_ids: [...selectedGroupProducts]
+      });
+      if (error) throw error;
       resetGroupForm();
       await load();
       setStatus("Option group saved.");
@@ -354,18 +342,20 @@
       const price = Number(addonForm.elements.price.value);
       if (!Number.isFinite(price) || price < 0) throw new Error("Enter a valid non-negative price.");
       if (!selectedAddonProducts.size) throw new Error("Assign the add-on to at least one product.");
+      const addonId = addonForm.elements.id.value || createRecordId();
+      addonForm.elements.id.value = addonId;
       const payload = {
+        id: addonId,
         name: addonForm.elements.name.value.trim(),
         price,
         is_enabled: addonForm.elements.is_enabled.checked,
         sort_order: Number(addonForm.elements.sort_order.value || 0)
       };
-      const id = addonForm.elements.id.value;
-      const saved = id
-        ? await supabaseClient.from("product_addons").update(payload).eq("id", id).select("id").single()
-        : await supabaseClient.from("product_addons").insert(payload).select("id").single();
-      if (saved.error) throw saved.error;
-      await saveAssignments("product_addon_products", "addon_id", saved.data.id, [...selectedAddonProducts]);
+      const { error } = await supabaseClient.rpc("save_product_addon", {
+        p_addon: payload,
+        p_product_ids: [...selectedAddonProducts]
+      });
+      if (error) throw error;
       resetAddonForm();
       await load();
       setStatus("Add-on saved.");

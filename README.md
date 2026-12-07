@@ -28,7 +28,7 @@ The next upgrade is Supabase for:
 
 ## Product Options & Add-ons
 
-The storefront and admin dashboard use the existing Supabase integration. Review `product-options-addons.sql` against the target project's live schema and manually run it in the Supabase Dashboard SQL Editor; it is not run by the website or deployment. Test the migration and admin authorization in a staging Supabase project first. In particular, confirm the deployed `public.is_admin()` function, existing order-table policies/triggers, and order-to-sales reporting before applying it to production.
+The storefront and admin dashboard use the existing Supabase integration. Review `product-options-addons.sql` against the target project's live schema and manually run it in the Supabase Dashboard SQL Editor; it is not run by the website or deployment. For transactional, retry-safe option-group and add-on saves, also manually run `product-options-addons-atomic-save.sql` after the base migration. Test both migrations and admin authorization in a staging Supabase project first. In particular, confirm the deployed `public.is_admin()` function, existing order-table policies/triggers, and order-to-sales reporting before applying them to production.
 
 Deploy the `add-and-option-system` branch as a Vercel Preview and test against a non-production Supabase project. Existing storefront code can continue placing orders for products without assigned options/add-ons, but do not assign required groups until the feature storefront is deployed. Do not merge the branch into `main` until the preview and database setup have been verified.
 
