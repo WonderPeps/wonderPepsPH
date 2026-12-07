@@ -1643,8 +1643,6 @@ checkoutButton.addEventListener("click", () => {
     return;
   }
 
-  if(window.customerProfile && !checkoutForm.elements.name.value) checkoutForm.elements.name.value=window.customerProfile.full_name;
-  if(window.customerUser && !checkoutForm.elements.email.value) checkoutForm.elements.email.value=window.customerUser.email || "";
   clearCheckoutFormError();
   lockPageScroll("checkout-flow");
   closeCartDrawer();
@@ -2049,7 +2047,10 @@ function openPaymentStep() {
 }
 
 function resetCheckoutState() {
+  window.guestCheckoutSave?.complete();
   checkoutForm.reset();
+  window.guestCheckoutSave?.restoreBasic();
+  window.restoreGuestAddress?.();
   selectedPaymentMethod = null;
   selectedShippingMethod = null;
   selectedShippingFee = null;

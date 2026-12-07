@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="customer-locked">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -19,8 +19,8 @@
   </script>
   <link rel="stylesheet" href="styles.css?v=checkout-qr-lightbox-v1" />
   <link rel="stylesheet" href="storefront.css?v=discount-system-v1" />
-<style>html.customer-locked body > :not(#gateStatus):not(script){display:none!important}html:not(.customer-locked) #gateStatus{display:none}</style></head>
-<body class="storefront-page settings-loading"><p id="gateStatus" role="status">Checking account… <a href="account.html?enter=1">Account</a></p>
+</head>
+<body class="storefront-page settings-loading">
   <header class="site-header">
     <a class="brand" href="#home" aria-label="Wonder Peps home">
       <img id="brandLogo" class="brand-logo" alt="Shop logo" hidden />
@@ -28,7 +28,7 @@
       <span id="brandName">Wonder Peps <small>PH</small><span class="brand-heart" aria-hidden="true">♥</span></span>
     </a>
     <nav class="storefront-nav" aria-label="Storefront navigation">
-      <a class="shop-link" href="#shop">Shop</a><a href="account.html" aria-label="My account">My Account</a>
+      <a class="shop-link" href="#shop">Shop</a>
 
       <button
         id="favoritesButton"
@@ -434,7 +434,11 @@
           <p id="checkoutAddressStatus" class="checkout-address-status" role="status" aria-live="polite">Loading Philippine address choices…</p>
         </div>
       </section>
-      <section class="checkout-shipping-card" aria-labelledby="shippingMethodTitle">
+      <div style="padding:12px 16px;background:#fff4f7;border-radius:12px;margin:8px 0;color:#783b50;font-size:14px">
+<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="rememberGuestInfo" style="width:auto;accent-color:#d94e79"> Remember my information on this device</label>
+<p style="margin:6px 0">Your unfinished details are kept in this tab. Select remember to save them for future visits. Avoid this on shared devices.</p>
+<button type="button" id="clearGuestInfo" style="background:none;border:0;color:#a93259;text-decoration:underline;cursor:pointer;padding:8px 0">Clear saved information</button><p id="guestSaveStatus" role="status" style="margin:0"></p></div>
+<section class="checkout-shipping-card" aria-labelledby="shippingMethodTitle">
         <div class="checkout-section-heading">
           <span class="checkout-section-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none">
@@ -522,5 +526,5 @@
   </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase.js"></script><script type="application/json" id="shopScripts">["variants.js", "favorites.js?v=prune-deleted-v1", "philippine-address.js?v=close-address-list-v5", "checkout-payment-v18.js?v=discount-system-v1"]</script><script src="customer-gate.js"></script></body>
+<script src="supabase.js"></script><script src="variants.js"></script><script src="favorites.js?v=prune-deleted-v1"></script><script src="guest-checkout-save.js?v=1"></script><script src="philippine-address.js?v=guest-save-v1"></script><script src="checkout-payment-v18.js?v=guest-save-v1"></script></body>
 </html>
