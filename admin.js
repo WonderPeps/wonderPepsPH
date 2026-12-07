@@ -4064,34 +4064,235 @@ const shippingAddress = shippingLines.length
   });
 }
 
+function formatInvoiceCurrency(value) {
+  return new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(Number(value || 0));
+}
+
+function invoiceText(value, fallback = "—") {
+  const text = String(value ?? "").trim();
+  return escapeHtml((text || fallback).normalize("NFC"));
+}
+
+function renderInvoiceProducts(items) {
+  if (!items.length) return `<p class="invoice-empty">No products found for this order.</p>`;
+
+  return items.map((item) => {
+    const quantity = Math.max(0, Number(item.quantity || 0));
+    const options = Array.isArray(item.option_selections) ? item.option_selections : [];
+    const addons = Array.isArray(item.addon_selections) ? item.addon_selections : [];
+    const optionRows = options.map((selection) => `
+      <li>
+        <span>${invoiceText(selection.group_name, "Option")}</span>
+        <strong>${invoiceText(selection.choice_name, "")}</strong>
+      </li>
+    `).join("");
+    const addonRows = addons.map((addon) => {
+      const parsedQuantity = addon.quantity == null ? 1 : Number(addon.quantity);
+      const addonQuantity = Number.isInteger(parsedQuantity) && parsedQuantity >= 0 ? parsedQuantity : 1;
+      const parsedPrice = Number(addon.unit_price || 0);
+      const unitPrice = Number.isFinite(parsedPrice) ? Math.max(0, parsedPrice) : 0;
+      const addonTotal = unitPrice * addonQuantity * quantity;
+      return `
+        <li class="invoice-addon-row">
+          <div class="invoice-addon-name">
+            <strong>${invoiceText(addon.name, "Add-on")}</strong>
+            <small>${addonQuantity} per product${quantity > 1 ? ` · ${addonQuantity * quantity} for ${quantity} products` : ""}</small>
+          </div>
+          <div class="invoice-addon-prices">
+            <span><small>Unit</small><strong>${formatInvoiceCurrency(unitPrice)}</strong></span>
+            <span><small>Add-on total</small><strong>${formatInvoiceCurrency(addonTotal)}</strong></span>
+          </div>
+        </li>
+      `;
+    }).join("");
+    const discountAmount = Math.max(0, Number(item.discount_amount || 0)) * quantity;
+
+    return `
+      <article class="invoice-product">
+        <header class="invoice-product-head">
+          <h4>${invoiceText(item.product_name, "Product")}</h4>
+          <strong class="invoice-product-total">${formatInvoiceCurrency(item.line_total)}</strong>
+        </header>
+        <div class="invoice-product-meta">
+          <span>Variant: <strong>${invoiceText(item.variant_name)}</strong></span>
+          <span>Quantity: <strong>${quantity}</strong></span>
+          ${item.unit_price != null ? `<span>Product unit: <strong>${formatInvoiceCurrency(item.unit_price)}</strong></span>` : ""}
+        </div>
+        ${discountAmount > 0 ? `
+          <p class="invoice-product-discount">
+            ${invoiceText(item.discount_name, "Discount")} · Save ${formatInvoiceCurrency(discountAmount)}
+          </p>
+        ` : ""}
+        ${optionRows ? `
+          <section class="invoice-customization">
+            <h5>Selected options</h5>
+            <ul>${optionRows}</ul>
+          </section>
+        ` : ""}
+        ${addonRows ? `
+          <section class="invoice-customization invoice-addons">
+            <h5>Add-ons</h5>
+            <ul>${addonRows}</ul>
+            <p class="invoice-addon-note">Add-on charges are already included in this product's line total.</p>
+          </section>
+        ` : ""}
+      </article>
+    `;
+  }).join("");
+}
+
 function openInvoice(order) {
   const items = orderItemsByOrder[String(order.id)] || [];
   const subtotal = items.reduce((sum, item) => sum + Number(item.line_total || 0), 0);
-  const address = [order.province || "", order.city || "", order.barangay || "", [order.house_unit, order.street].filter(Boolean).join(", ")].filter(Boolean).map(escapeHtml).join("<br>") || "—";
-  invoiceContent.innerHTML = `<article class="invoice-sheet"><header class="invoice-head"><div><h2>WonderPeps PH</h2><p>Admin order invoice</p></div><div><strong>INVOICE</strong><p>${escapeHtml(getOrderReferenceLabel(order))}</p></div></header><div class="invoice-grid"><section class="invoice-box invoice-customer"><h4>BILL TO</h4><strong>${escapeHtml(order.customer_name || "Guest customer")}</strong><p>${escapeHtml(order.email || "Not provided")}<br>${escapeHtml(order.phone || "Not provided")}</p></section><section class="invoice-box invoice-customer"><h4>SHIP TO</h4><strong>${escapeHtml(order.customer_name || "Guest customer")}</strong><p>${address}</p></section></div><table class="invoice-table"><thead><tr><th>Item</th><th>Variant</th><th>Qty</th><th>Total</th></tr></thead><tbody>${items.map((item) => `<tr><td>${escapeHtml(item.product_name || "Product")}</td><td>${escapeHtml(item.variant_name || "—")}</td><td>${Number(item.quantity || 0)}</td><td>${formatCurrency(item.line_total || 0)}</td></tr>`).join("")}</tbody></table><div class="invoice-grid"><section class="invoice-box invoice-payment"><h4>PAYMENT INFORMATION</h4><p><span>Method</span><strong>${escapeHtml(order.payment_method || "—")}</strong></p><p><span>Status</span><strong>${escapeHtml(order.payment_status || "Pending")}</strong></p></section><section class="invoice-box invoice-summary"><h4>ORDER SUMMARY ♡</h4><p><span>Subtotal</span><strong>${formatCurrency(subtotal)}</strong></p><p><span>Shipping</span><strong>${formatCurrency(order.shipping_fee || 0)}</strong></p>${Number(order.payment_fee || 0) > 0 ? `<p><span>COD fee</span><strong>${formatCurrency(order.payment_fee)}</strong></p>` : ""}</section></div>${String(order.notes || "").trim() ? `<section class="invoice-customer-note"><strong>🌸 Customer note</strong><p>${escapeHtml(String(order.notes).trim())}</p></section>` : ""}<div class="invoice-total"><span>TOTAL</span><span>${formatCurrency(order.total || 0)}</span></div><footer class="invoice-actions"><button class="secondary-button" type="button" data-close-invoice>Close</button><button class="primary-button" type="button" data-download-invoice>Download invoice image</button></footer></article>`;
-  const [billingBox, shippingBox] = invoiceContent.querySelectorAll(".invoice-customer");
-  if (billingBox) {
-    billingBox.innerHTML = `<h4>BILL TO</h4><div class="invoice-detail-rows"><p><span>Name</span><strong>${escapeHtml(order.customer_name || "Guest customer")}</strong></p><p><span>Email</span><strong>${escapeHtml(order.email || "Not provided")}</strong></p><p><span>Number</span><strong>${escapeHtml(order.phone || "Not provided")}</strong></p></div>`;
-  }
-  if (shippingBox) {
-    shippingBox.innerHTML = `<h4>SHIP TO</h4><div class="invoice-detail-rows"><p><span>Name</span><strong>${escapeHtml(order.customer_name || "Guest customer")}</strong></p><p><span>Province</span><strong>${escapeHtml(order.province || "—")}</strong></p><p><span>City</span><strong>${escapeHtml(order.city || "—")}</strong></p><p><span>District</span><strong>${escapeHtml(order.barangay || "—")}</strong></p><p class="invoice-address-row"><span>Full address</span><strong>${escapeHtml([order.house_unit, order.street].filter(Boolean).join(", ") || order.address || "—")}</strong></p></div>`;
-  }
+  const discountTotal = Math.max(0, Number(order.discount_total || 0));
+  const originalSubtotal = Number(order.original_subtotal || (subtotal + discountTotal));
+  const shippingAddress = [
+    order.house_unit,
+    order.street,
+    order.barangay,
+    order.city,
+    order.province
+  ].map((part) => String(part || "").trim()).filter(Boolean);
+  const address = shippingAddress.length
+    ? shippingAddress.map((part) => `<span>${invoiceText(part, "")}</span>`).join("")
+    : `<span>${invoiceText(order.address)}</span>`;
+  const paymentFee = Math.max(0, Number(order.payment_fee || 0));
+  const reference = invoiceText(getOrderReferenceLabel(order));
+  const itemCount = items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity || 0)), 0);
+  const customerNote = String(order.notes || "").trim();
+
+  invoiceContent.innerHTML = `
+    <article class="invoice-sheet">
+      <header class="invoice-head">
+        <p class="invoice-kicker">A little sweetness in every order</p>
+        <h1>WonderPeps PH</h1>
+        <div class="invoice-reference">
+          <span>INVOICE</span>
+          <strong>${reference}</strong>
+        </div>
+      </header>
+
+      <div class="invoice-content">
+        <div class="invoice-grid invoice-parties">
+          <section class="invoice-box">
+            <h2>Bill to</h2>
+            <dl class="invoice-party-details">
+              <div><dt>Name</dt><dd>${invoiceText(order.customer_name, "Guest customer")}</dd></div>
+              <div><dt>Email</dt><dd>${invoiceText(order.email, "Not provided")}</dd></div>
+              <div><dt>Phone</dt><dd>${invoiceText(order.phone, "Not provided")}</dd></div>
+            </dl>
+          </section>
+          <section class="invoice-box">
+            <h2>Ship to</h2>
+            <dl class="invoice-party-details">
+              <div><dt>Name</dt><dd>${invoiceText(order.customer_name, "Guest customer")}</dd></div>
+              <div><dt>Phone</dt><dd>${invoiceText(order.phone, "Not provided")}</dd></div>
+              <div class="invoice-address-detail"><dt>Address</dt><dd>${address}</dd></div>
+            </dl>
+          </section>
+        </div>
+
+        <section class="invoice-items">
+          <header class="invoice-section-head">
+            <div>
+              <h2>Order details</h2>
+              <p>${itemCount} item${itemCount === 1 ? "" : "s"}</p>
+            </div>
+            <span>All prices in PHP</span>
+          </header>
+          <div class="invoice-product-list">${renderInvoiceProducts(items)}</div>
+        </section>
+
+        <div class="invoice-grid invoice-bottom-grid">
+          <section class="invoice-box invoice-payment">
+            <h2>Payment</h2>
+            <dl class="invoice-summary-rows">
+              <div><dt>Method</dt><dd>${invoiceText(order.payment_method)}</dd></div>
+              <div><dt>Status</dt><dd>${invoiceText(order.payment_status, "Pending")}</dd></div>
+            </dl>
+          </section>
+          <section class="invoice-box invoice-summary">
+            <h2>Order summary</h2>
+            <dl class="invoice-summary-rows">
+              ${discountTotal > 0 ? `
+                <div><dt>Original subtotal</dt><dd>${formatInvoiceCurrency(originalSubtotal)}</dd></div>
+                <div class="invoice-discount-row"><dt>Discount${order.discount_name ? ` · ${invoiceText(order.discount_name, "")}` : ""}</dt><dd>−${formatInvoiceCurrency(discountTotal)}</dd></div>
+              ` : ""}
+              <div><dt>Subtotal${discountTotal > 0 ? " after discount" : ""}</dt><dd>${formatInvoiceCurrency(subtotal)}</dd></div>
+              <div><dt>Shipping${order.shipping_method ? ` · ${invoiceText(order.shipping_method, "")}` : ""}</dt><dd>${formatInvoiceCurrency(order.shipping_fee)}</dd></div>
+              ${paymentFee > 0 ? `<div><dt>COD fee</dt><dd>${formatInvoiceCurrency(paymentFee)}</dd></div>` : ""}
+            </dl>
+          </section>
+        </div>
+
+        ${customerNote ? `
+          <section class="invoice-customer-note">
+            <strong>Customer note</strong>
+            <p>${invoiceText(customerNote, "")}</p>
+          </section>
+        ` : ""}
+
+        <div class="invoice-total">
+          <span>Grand total</span>
+          <strong>${formatInvoiceCurrency(order.total)}</strong>
+        </div>
+
+        <footer class="invoice-thanks">
+          <span aria-hidden="true">♡</span>
+          <p>Thank you for shopping with us!</p>
+        </footer>
+      </div>
+    </article>
+    <footer class="invoice-actions">
+      <button class="secondary-button" type="button" data-close-invoice>Close</button>
+      <button class="primary-button" type="button" data-download-invoice>Download invoice image</button>
+    </footer>
+  `;
+
   invoiceDialog.showModal();
   invoiceDialog.scrollTop = 0;
   invoiceContent.scrollTop = 0;
   invoiceContent.querySelector("[data-close-invoice]")?.addEventListener("click", () => invoiceDialog.close());
-  invoiceContent.querySelector("[data-download-invoice]")?.addEventListener("click", async () => {
+  invoiceContent.querySelector("[data-download-invoice]")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
     const sheet = invoiceContent.querySelector(".invoice-sheet");
     if (!sheet || !window.html2canvas) return alert("Invoice image tool is still loading. Please try again.");
-    const canvas = await window.html2canvas(sheet, {
-      scale: 2,
-      backgroundColor: "#ffffff",
-      ignoreElements: (element) => element.classList?.contains("invoice-actions"),
-    });
-    const link = document.createElement("a");
-    link.download = `${getOrderReferenceLabel(order)}-invoice.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+
+    button.disabled = true;
+    try {
+      await document.fonts?.ready;
+      const canvas = await window.html2canvas(sheet, {
+        scale: Math.min(3, Math.max(2, window.devicePixelRatio || 1)),
+        backgroundColor: "#fffafd",
+        width: sheet.scrollWidth,
+        height: sheet.scrollHeight,
+        windowWidth: Math.max(document.documentElement.clientWidth, sheet.scrollWidth),
+        windowHeight: Math.max(window.innerHeight, sheet.scrollHeight),
+        scrollX: 0,
+        scrollY: 0,
+        useCORS: true
+      });
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Could not encode the invoice image.")), "image/png");
+      });
+      const link = document.createElement("a");
+      const safeReference = getOrderReferenceLabel(order).replace(/[^a-z0-9._-]+/gi, "-");
+      const imageUrl = URL.createObjectURL(blob);
+      link.download = `${safeReference}-invoice.png`;
+      link.href = imageUrl;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(imageUrl), 1000);
+    } catch (error) {
+      console.error("Could not export invoice image:", error);
+      alert("The invoice image could not be created. Please try again.");
+    } finally {
+      button.disabled = false;
+    }
   });
 }
 
