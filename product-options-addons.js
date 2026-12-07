@@ -101,7 +101,7 @@
     const initialOptions = selectedIds(initial?.optionSelections, "choice_id");
     const initialAddons = selectedAddonQuantities(initial?.addonSelections);
     const stock = Math.max(0, Number(initial?.stock ?? product.stock ?? 1));
-    const quantity = Math.min(stock || 1, Math.max(1, Number(initial?.quantity || 1)));
+    const quantity = initial?.quantity == null ? 1 : Number(initial.quantity);
 
     dialog.innerHTML = `
       <div class="product-options-card">
@@ -153,16 +153,12 @@
               <div class="product-addon-summary" data-addon-summary aria-live="polite"></div>
             </section>
           ` : ""}
-          ${config.addons.length ? `<label class="product-options-quantity">Quantity
-            <input name="options-quantity" type="number" min="1" max="${stock || 1}" value="${quantity}" required>
-          </label>` : ""}
           <p class="product-options-error" role="alert" hidden></p>
         </div>
         <button type="button" class="primary-button full" data-options-save>Save Options</button>
       </div>`;
 
     const error = dialog.querySelector(".product-options-error");
-    const quantityInput = dialog.querySelector('[name="options-quantity"]');
     dialog.querySelectorAll('input[type="radio"][data-optional-choice="true"]').forEach((input) => {
       input.addEventListener("click", () => {
         if (input.checked && input.dataset.selected === "true") {
@@ -188,7 +184,7 @@
       const summary = dialog.querySelector("[data-addon-summary]");
       if (!summary) return;
       const perProduct = addonSubtotal();
-      const productQuantity = Number(quantityInput.value || 1);
+      const productQuantity = quantity;
       summary.innerHTML = `<span>Add-ons subtotal per product</span><strong>${money(perProduct)}</strong>${
         productQuantity > 1
           ? `<small>Applied to ${productQuantity} product units: ${money(perProduct * productQuantity)}</small>`
@@ -207,7 +203,6 @@
       row.querySelector("[data-addon-decrease]").addEventListener("click", () => update(-1));
       row.querySelector("[data-addon-increase]").addEventListener("click", () => update(1));
     });
-    quantityInput?.addEventListener("input", updateAddonSummary);
     updateAddonSummary();
     dialog.querySelector("[data-options-close]").addEventListener("click", () => dialog.close());
     dialog.querySelector("[data-options-save]").addEventListener("click", () => {
@@ -243,7 +238,7 @@
           };
         })
         .filter(Boolean);
-      const chosenQuantity = quantityInput ? Number(quantityInput.value) : quantity;
+      const chosenQuantity = quantity;
       if (!Number.isInteger(chosenQuantity) || chosenQuantity < 1 || chosenQuantity > stock) {
         error.textContent = "Please enter a valid quantity within the available stock.";
         error.hidden = false;
