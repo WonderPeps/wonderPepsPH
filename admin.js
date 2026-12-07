@@ -3211,14 +3211,46 @@ function renderOrderItemCustomizations(item) {
   const options = Array.isArray(item.option_selections) ? item.option_selections : [];
   const addons = Array.isArray(item.addon_selections) ? item.addon_selections : [];
   if (!options.length && !addons.length) return "";
-  return `<div class="order-option-snapshots">
-    ${options.map((selection) => `<span class="order-option-snapshot">${escapeHtml(selection.group_name || "Option")}: ${escapeHtml(selection.choice_name || "")}</span>`).join("")}
-    ${addons.map((addon) => {
-      const quantity = addon.quantity == null ? 1 : Number(addon.quantity);
-      const unitPrice = Math.max(0, Number(addon.unit_price || 0));
-      return `<span class="order-addon-snapshot">${escapeHtml(addon.name || "Add-on")} × ${quantity} · ${formatCurrency(unitPrice)} each · ${formatCurrency(unitPrice * quantity)} / product unit</span>`;
-    }).join("")}
-  </div>`;
+  const productQuantity = Math.max(0, Number(item.quantity || 0));
+  const optionsSection = options.length ? `
+    <section class="order-config-section">
+      <h5>Selected Options</h5>
+      <ul class="order-config-options">
+        ${options.map((selection) => `
+          <li>
+            <span class="order-config-group">${escapeHtml(selection.group_name || "Option")}</span>
+            <span class="order-config-choice">${escapeHtml(selection.choice_name || "")}</span>
+          </li>
+        `).join("")}
+      </ul>
+    </section>` : "";
+  const addonsSection = addons.length ? `
+    <section class="order-config-section">
+      <h5>Add-ons</h5>
+      <ul class="order-config-addons">
+        ${addons.map((addon) => {
+          const parsedQuantity = addon.quantity == null ? 1 : Number(addon.quantity);
+          const quantity = Number.isInteger(parsedQuantity) && parsedQuantity > 0 ? parsedQuantity : 1;
+          const unitPrice = Math.max(0, Number(addon.unit_price || 0));
+          const perProductTotal = unitPrice * quantity;
+          const lineTotal = perProductTotal * productQuantity;
+          const priceLabel = (amount) => amount > 0 ? formatCurrency(amount) : "Free";
+          return `
+            <li class="order-config-addon">
+              <div class="order-addon-name">
+                <strong>${escapeHtml(addon.name || "Add-on")}</strong>
+                <small>${quantity} per product${productQuantity > 1 ? ` · ${quantity * productQuantity} total for packing` : ""}</small>
+              </div>
+              <div class="order-addon-prices">
+                <span><small>Unit</small><strong>${priceLabel(unitPrice)}</strong></span>
+                <span><small>Per product</small><strong>${priceLabel(perProductTotal)}</strong></span>
+                ${productQuantity > 1 ? `<span><small>Order total</small><strong>${priceLabel(lineTotal)}</strong></span>` : ""}
+              </div>
+            </li>`;
+        }).join("")}
+      </ul>
+    </section>` : "";
+  return `<div class="order-config-sections">${optionsSection}${addonsSection}</div>`;
 }
 
 function getFilteredOrders(list = orders) {
@@ -3540,13 +3572,13 @@ function renderOrders(ordersToRender) {
           ? orderItems
               .map((item) => `
                 <div class="order-product-row">
-                  <div>
-  <strong>${escapeHtml(item.product_name || "Product")}</strong>
+                  <div class="order-product-main">
+  <strong class="order-product-name">${escapeHtml(item.product_name || "Product")}</strong>
 
   ${
     item.variant_name
       ? `
-        <div class="tiny-note">
+        <div class="tiny-note order-product-variant">
           Variant: ${escapeHtml(item.variant_name)}
         </div>
       `
@@ -3556,7 +3588,7 @@ function renderOrders(ordersToRender) {
   ${
     item.variant_sku
       ? `
-        <div class="tiny-note">
+        <div class="tiny-note order-product-sku">
           SKU: ${escapeHtml(item.variant_sku)}
         </div>
       `
@@ -3565,16 +3597,17 @@ function renderOrders(ordersToRender) {
 
   ${renderOrderItemCustomizations(item)}
 
-  <div class="tiny-note">
-    Qty: ${Number(item.quantity || 0)}
+  <div class="tiny-note order-product-quantity">
+    Quantity: ${Number(item.quantity || 0)}
   </div>
 </div>
 <div class="order-product-prices">
   ${Number(item.discount_amount || 0) > 0 ? `
     <small class="order-price-was">Was ${formatCurrency(Number(item.original_unit_price || 0) * Number(item.quantity || 0))}</small>
     <small class="order-price-saving">${escapeHtml(item.discount_name || "Discount")} · Save ${formatCurrency(Number(item.discount_amount || 0) * Number(item.quantity || 0))}</small>
+    <small class="order-line-total-label">Line total</small>
     <strong class="order-price-now">${formatCurrency(item.line_total || 0)}</strong>
-  ` : `<strong class="order-price-now">${formatCurrency(item.line_total || 0)}</strong>`}
+  ` : `<small class="order-line-total-label">Line total</small><strong class="order-price-now">${formatCurrency(item.line_total || 0)}</strong>`}
 </div>
                 </div>
               `)
@@ -3960,14 +3993,15 @@ const shippingAddress = shippingLines.length
             <h4>Products</h4>
             ${items.length ? items.map((item) => `
               <div class="order-product-row">
-                <div>
-                  <strong>${escapeHtml(item.product_name || "Product")}</strong>
-                  ${item.variant_name ? `<div class="tiny-note">Variant: ${escapeHtml(item.variant_name)}</div>` : ""}
-                  <div class="tiny-note">Qty ${Number(item.quantity || 0)}</div>
+                <div class="order-product-main">
+                  <strong class="order-product-name">${escapeHtml(item.product_name || "Product")}</strong>
+                  ${item.variant_name ? `<div class="tiny-note order-product-variant">Variant: ${escapeHtml(item.variant_name)}</div>` : ""}
+                  <div class="tiny-note order-product-quantity">Quantity: ${Number(item.quantity || 0)}</div>
                   ${renderOrderItemCustomizations(item)}
                 </div>
                 <div class="order-product-prices">
                 ${Number(item.discount_amount || 0) > 0 ? `<small><del>${currency(Number(item.original_unit_price || 0) * Number(item.quantity || 0))}</del></small><small class="order-discount-note">${escapeHtml(item.discount_name || "Discount")} · −${currency(Number(item.discount_amount || 0) * Number(item.quantity || 0))}</small>` : ""}
+                <small class="order-line-total-label">Line total</small>
                 <span>${currency(item.line_total || 0)}</span>
                 </div>
               </div>

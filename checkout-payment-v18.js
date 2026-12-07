@@ -506,51 +506,65 @@ if (heroImage && heroFallback) {
 
 async function loadProducts() {
   const grid = productGrid || document.getElementById("favoritesGrid");
-   grid.innerHTML = `
-   <p class="empty">Loading products...</p>
-`;
+  if (!grid) return;
+  grid.innerHTML = `<p class="empty">Loading products...</p>`;
+
+  let results;
+  try {
+    results = await Promise.all([
+      supabaseClient
+        .from("products")
+        .select("id,name,price,stock,cod_fee,category,badge,image_url,description,is_visible,created_at")
+        .eq("is_visible", true)
+        .order("created_at", { ascending: false }),
+      supabaseClient
+        .from("product_variants")
+        .select("id,product_id,name,price,stock,cod_fee,badge,sku,image_url,is_active,is_default,sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true }),
+      // This RPC returns aggregate totals only, so no customer/order details are
+      // exposed to storefront visitors. See supabase-sold-counts.sql.
+      supabaseClient.rpc("get_product_sold_counts"),
+      supabaseClient
+        .from("discount_campaigns")
+        .select("id,name,product_id,variant_id,discount_type,discount_value,starts_at,ends_at,is_active,created_at")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+    ]);
+  } catch (error) {
+    console.error("Could not load storefront catalog:", error);
+    products = [];
+    productVariants = [];
+    storefrontDiscounts = [];
+    productOptionsUnavailable = true;
+    showCatalogLoadError(grid, error.message || "Please check your connection and try again.");
+    return;
+  }
 
   const [
     { data: productData, error: productError },
     { data: variantData, error: variantError },
     { data: soldData, error: soldError },
     { data: discountData, error: discountError }
-  ] = await Promise.all([
-    supabaseClient
-      .from("products")
-      .select("*")
-      .eq("is_visible", true)
-      .order("created_at", { ascending: false }),
-
-    supabaseClient
-      .from("product_variants")
-      .select("*")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true }),
-
-    // This RPC returns aggregate totals only, so no customer/order details are
-    // exposed to storefront visitors. See supabase-sold-counts.sql.
-    supabaseClient.rpc("get_product_sold_counts"),
-    supabaseClient.from("discount_campaigns").select("id,name,product_id,variant_id,discount_type,discount_value,starts_at,ends_at,is_active").eq("is_active", true).order("created_at", { ascending: false })
-  ]);
-  if (productError) {
-     grid.innerHTML = `
-      <p class="empty">
-        Could not load products: ${escapeHtml(productError.message)}
-      </p>
-    `;
+  ] = results;
+  const catalogError = productError || variantError || discountError;
+  if (catalogError) {
+    console.error("Could not load storefront catalog:", catalogError);
+    products = [];
+    productVariants = [];
+    storefrontDiscounts = [];
+    productOptionsUnavailable = true;
+    const errors = [
+      productError && `products: ${productError.message}`,
+      variantError && `variants: ${variantError.message}`,
+      discountError && `discounts: ${discountError.message}`
+    ].filter(Boolean);
+    showCatalogLoadError(grid, errors.join(" · "));
     return;
   }
 
-  if (variantError) {
-    console.error(
-      "Could not load product variants:",
-      variantError.message
-    );
-  }
-
   productVariants = variantData || [];
-  storefrontDiscounts = discountError ? [] : (discountData || []);
+  storefrontDiscounts = discountData || [];
   try {
     await ProductOptions.load((productData || []).map((product) => product.id));
     productOptionsUnavailable = false;
@@ -602,6 +616,14 @@ if (typeof renderFavoritesDrawer === "function") {
 if (typeof updateFavoritesBadge === "function") {
     updateFavoritesBadge();
 }
+}
+function showCatalogLoadError(grid, message) {
+  grid.innerHTML = `
+    <div class="catalog-load-error" role="alert">
+      <p>We couldn't load the product catalog. ${escapeHtml(message)}</p>
+      <button class="secondary-button" type="button" data-retry-catalog>Try again</button>
+    </div>`;
+  grid.querySelector("[data-retry-catalog]")?.addEventListener("click", () => loadProducts());
 }
 function getProductVariants(productId) {
   return productVariants.filter(
