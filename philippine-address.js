@@ -316,5 +316,18 @@
     }
   }
 
-  initialize();
+  window.restoreGuestAddress = async () => {
+    const saved = window.guestCheckoutSave?.read();
+    if (!saved) { clearLocality(); return; }
+    window.guestCheckoutSave.restoring = true;
+    try {
+      provinceInput.value = saved.province || "";
+      await loadLocalities();
+      cityInput.value = saved.city || "";
+      await loadBarangays();
+      barangayInput.value = saved.barangay || "";
+      if (zipInput) zipInput.value = saved.zipcode || "";
+    } finally { window.guestCheckoutSave.restoring = false; }
+  };
+  initialize().then(() => window.restoreGuestAddress());
 })();

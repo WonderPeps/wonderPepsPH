@@ -2047,7 +2047,10 @@ function openPaymentStep() {
 }
 
 function resetCheckoutState() {
+  window.guestCheckoutSave?.complete();
   checkoutForm.reset();
+  window.guestCheckoutSave?.restoreBasic();
+  window.restoreGuestAddress?.();
   selectedPaymentMethod = null;
   selectedShippingMethod = null;
   selectedShippingFee = null;
