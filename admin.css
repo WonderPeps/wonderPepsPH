@@ -1409,7 +1409,7 @@ html { font-size: 112.5%; }
 
 
 /* =========================================================
-   WonderPeps mobile admin pages — mobile-only presentation
+   WonderPeps compact admin pages — phone and tablet presentation
    Desktop layout and desktop navigation remain untouched.
 ========================================================= */
 .mobile-admin-menu-page,
@@ -1420,7 +1420,7 @@ html { font-size: 112.5%; }
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .admin-page .admin-site-header {
     position: sticky;
     top: 0;
