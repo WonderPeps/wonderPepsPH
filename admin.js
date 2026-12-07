@@ -3213,7 +3213,11 @@ function renderOrderItemCustomizations(item) {
   if (!options.length && !addons.length) return "";
   return `<div class="order-option-snapshots">
     ${options.map((selection) => `<span class="order-option-snapshot">${escapeHtml(selection.group_name || "Option")}: ${escapeHtml(selection.choice_name || "")}</span>`).join("")}
-    ${addons.map((addon) => `<span class="order-addon-snapshot">${escapeHtml(addon.name || "Add-on")} · +${formatCurrency(addon.unit_price || 0)} / unit</span>`).join("")}
+    ${addons.map((addon) => {
+      const quantity = addon.quantity == null ? 1 : Number(addon.quantity);
+      const unitPrice = Math.max(0, Number(addon.unit_price || 0));
+      return `<span class="order-addon-snapshot">${escapeHtml(addon.name || "Add-on")} × ${quantity} · ${formatCurrency(unitPrice)} each · ${formatCurrency(unitPrice * quantity)} / product unit</span>`;
+    }).join("")}
   </div>`;
 }
 

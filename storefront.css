@@ -2643,9 +2643,17 @@ body.storefront-page.page-scroll-locked {
 .product-option-pill input:checked + span { border-color: #df6090; background: #ffe8f0; color: #a52f60; box-shadow: inset 0 0 0 1px #df6090; }
 .product-option-pill input:focus-visible + span { outline: 2px solid #c43d75; outline-offset: 2px; }
 .product-addon-list { display: grid; gap: 7px; }
-.product-addon-choice { display: grid; grid-template-columns: 19px 1fr auto; align-items: center; gap: 9px; padding: 9px 10px; border: 1px solid #f4dce5; border-radius: 12px; background: #fff; cursor: pointer; }
-.product-addon-choice input { accent-color: #d94e79; }
-.product-addon-choice strong { color: #ad3866; font-size: .84rem; }
+.product-addon-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid #f4dce5; border-radius: 12px; background: #fff; }
+.product-addon-copy { display: grid; min-width: 0; gap: 2px; }
+.product-addon-choice .product-addon-copy strong { color: #60354a; font-size: .84rem; overflow-wrap: anywhere; }
+.product-addon-copy small { color: #8c6b7b; font-size: .74rem; }
+.product-addon-quantity { display: inline-flex; align-items: center; gap: 7px; }
+.product-addon-quantity button { display: inline-grid; width: 30px; height: 30px; place-items: center; padding: 0; border: 1px solid #e8a9c1; border-radius: 50%; background: #fff7fa; color: #a83265; font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.product-addon-quantity button:disabled { border-color: #f0e2e8; background: #faf6f8; color: #c8b7bf; cursor: not-allowed; }
+.product-addon-quantity span { min-width: 18px; color: #60354a; font-size: .86rem; font-weight: 750; text-align: center; }
+.product-addon-summary { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 8px; padding-top: 8px; color: #805c6d; font-size: .8rem; }
+.product-addon-summary strong { color: #a83260; font-size: .9rem; }
+.product-addon-summary small { grid-column: 1 / -1; color: #8c6b7b; }
 .product-options-quantity { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .9rem; font-weight: 700; }
 .product-options-quantity input { width: 90px; min-height: 40px; padding: 7px 10px; border: 1px solid #efc8d6; border-radius: 10px; }
 .product-options-error { margin: 0; color: #b4234a; font-size: .84rem; }

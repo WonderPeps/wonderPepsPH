@@ -832,7 +832,7 @@ ${productBadge ? `<span class="product-badge">${productBadge}</span>` : ""}
         if (variants.length) {
           openVariantSelector(product, button);
         } else if (ProductOptions.hasOptions(product.id)) {
-          openProductOptions(product, null, 1, button);
+          openProductOptions(product, null, button);
         } else {
           addToCart(product.id, button);
         }
@@ -1091,13 +1091,18 @@ function getCartConfigurationKey(item) {
   const options = (item.optionSelections || [])
     .map((selection) => `${selection.group_id}:${selection.choice_id}`).sort();
   const addons = (item.addonSelections || [])
-    .map((selection) => String(selection.addon_id)).sort();
+    .map((selection) => `${selection.addon_id}:${selection.quantity == null ? 1 : Number(selection.quantity)}`)
+    .sort();
   return JSON.stringify([options, addons]);
 }
 
 function getAddonUnitTotal(item) {
   return roundToTwo((item.addonSelections || []).reduce(
-    (total, addon) => total + Math.max(0, Number(addon.unit_price || 0)), 0
+    (total, addon) => {
+      const quantity = addon.quantity == null ? 1 : Number(addon.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return total;
+      return total + Math.max(0, Number(addon.unit_price || 0)) * quantity;
+    }, 0
   ));
 }
 
@@ -1149,9 +1154,9 @@ function addConfiguredItem(product, variant, selection, sourceButton = null) {
   if (sourceButton) flyHeartToBag(sourceButton);
 }
 
-function openProductOptions(product, variant = null, quantity = 1, sourceButton = null, existingItem = null) {
+function openProductOptions(product, variant = null, sourceButton = null, existingItem = null) {
   ProductOptions.open(product, {
-    quantity: existingItem?.quantity || quantity,
+    quantity: existingItem ? existingItem.quantity : 1,
     stock: variant ? variant.stock : product.stock,
     variantName: variant?.name || existingItem?.variantName || null,
     optionSelections: existingItem?.optionSelections || [],
@@ -1210,10 +1215,9 @@ function addSelectedVariantToCart() {
   if (ProductOptions.hasOptions(activeVariantProduct.id)) {
     const product = activeVariantProduct;
     const variant = selectedVariant;
-    const quantity = selectedVariantQuantity;
     const sourceButton = variantSourceButton;
     closeVariantSelector();
-    openProductOptions(product, variant, quantity, sourceButton);
+    openProductOptions(product, variant, sourceButton);
     return;
   }
 
@@ -1631,12 +1635,16 @@ function renderCheckoutOrderSummary() {
     const options = (item.optionSelections || []).map((selection) =>
       `${escapeHtml(selection.group_name)}: ${escapeHtml(selection.choice_name)}`);
     const selectedAddons = (item.addonSelections || []).map((addon) =>
-      `${escapeHtml(addon.name)} (+${formatCurrency(addon.unit_price)})`);
+      `${escapeHtml(addon.name)} × ${addon.quantity == null ? 1 : Number(addon.quantity)} (+${formatCurrency(addon.unit_price)} each)`);
+    const addonQuantityNote = Number(item.quantity || 0) > 1 && selectedAddons.length
+      ? `<span class="checkout-summary-details">Add-on quantities are per product unit; applied to ${Number(item.quantity)} units.</span>`
+      : "";
     return `<article class="checkout-summary-item">
       <div><strong>${escapeHtml(product.name)} × ${Number(item.quantity || 0)}</strong><strong>${formatCurrency((basePrice + addonTotal) * Number(item.quantity || 0))}</strong></div>
       ${item.variantName ? `<span class="checkout-summary-details">Variant: ${escapeHtml(item.variantName)}</span>` : ""}
       ${options.length ? `<span class="checkout-summary-details">${options.join(" · ")}</span>` : ""}
       ${selectedAddons.length ? `<span class="checkout-summary-details checkout-summary-addon">Add-ons: ${selectedAddons.join(" · ")}</span>` : ""}
+      ${addonQuantityNote}
     </article>`;
   }).join("");
 }
@@ -1683,7 +1691,10 @@ const addonUnitTotal = getAddonUnitTotal(item);
 const optionLabels = (item.optionSelections || []).map((selection) =>
   `${escapeHtml(selection.group_name || "Option")}: ${escapeHtml(selection.choice_name || "")}`);
 const addonLabels = (item.addonSelections || []).map((addon) =>
-  `${escapeHtml(addon.name || "Add-on")} (+${formatCurrency(addon.unit_price)})`);
+  `${escapeHtml(addon.name || "Add-on")} × ${addon.quantity == null ? 1 : Number(addon.quantity)} (+${formatCurrency(addon.unit_price)} each)`);
+const addonQuantityNote = Number(item.quantity || 0) > 1 && addonLabels.length
+  ? `<p>Add-on quantities are per product unit; applied to ${Number(item.quantity)} units.</p>`
+  : "";
       return `
         <article class="cart-item cart-item-configured">
           <div class="cart-thumb">
@@ -1711,6 +1722,7 @@ ${
             ${optionLabels.length || addonLabels.length ? `<div class="cart-line-options">
               ${optionLabels.map((label) => `<p>${label}</p>`).join("")}
               ${addonLabels.map((label) => `<p>${label}</p>`).join("")}
+              ${addonQuantityNote}
             </div>` : ""}
             ${ProductOptions.hasOptions(product.id) || item.optionSelections?.length || item.addonSelections?.length ? `<button type="button" class="secondary-button cart-edit-options" data-edit-cart-options="${escapeHtml(item.cartLineId)}">Edit options</button>` : ""}
             <div class="cart-line-footer">
@@ -1793,7 +1805,7 @@ cartItems
       const variant = item.variantId
         ? getProductVariants(item.productId).find((entry) => String(entry.id) === String(item.variantId))
         : null;
-      openProductOptions(product, variant, item.quantity, null, item);
+      openProductOptions(product, variant, null, item);
     });
   });
 }

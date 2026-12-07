@@ -205,6 +205,7 @@ declare
   v_item_json jsonb;
   v_option_json jsonb;
   v_addon_json jsonb;
+  v_addon_quantity integer;
   v_validated_items jsonb := '[]'::jsonb;
   v_option_snapshot jsonb;
   v_addon_snapshot jsonb;
@@ -400,6 +401,20 @@ begin
     for v_addon_json in
       select value from jsonb_array_elements(coalesce(v_item_json->'addon_selections', '[]'::jsonb))
     loop
+      if jsonb_typeof(v_addon_json) is distinct from 'object' then
+        raise exception 'Each add-on selection must be an object';
+      end if;
+      if v_addon_json ? 'quantity'
+         and jsonb_typeof(v_addon_json->'quantity') is distinct from 'number' then
+        raise exception 'Add-on quantities must be integers from 0 to 99';
+      end if;
+      if coalesce(v_addon_json->>'quantity', '1') !~ '^(0|[1-9][0-9]?)$' then
+        raise exception 'Add-on quantities must be integers from 0 to 99';
+      end if;
+      v_addon_quantity := coalesce(v_addon_json->>'quantity', '1')::integer;
+      if v_addon_quantity > 99 then
+        raise exception 'Add-on quantities must be integers from 0 to 99';
+      end if;
       select a.id, a.name, a.price into v_addon
       from public.product_addons a
       join public.product_addon_products ap on ap.addon_id = a.id
@@ -408,12 +423,15 @@ begin
       if not found then
         raise exception 'A selected add-on is no longer available for this product';
       end if;
-      v_addons_unit_total := v_addons_unit_total + v_addon.price;
-      v_addon_snapshot := v_addon_snapshot || jsonb_build_array(jsonb_build_object(
-        'addon_id', v_addon.id,
-        'name', v_addon.name,
-        'unit_price', v_addon.price
-      ));
+      if v_addon_quantity > 0 then
+        v_addons_unit_total := v_addons_unit_total + v_addon.price * v_addon_quantity;
+        v_addon_snapshot := v_addon_snapshot || jsonb_build_array(jsonb_build_object(
+          'addon_id', v_addon.id,
+          'name', v_addon.name,
+          'unit_price', v_addon.price,
+          'quantity', v_addon_quantity
+        ));
+      end if;
     end loop;
     v_addons_unit_total := round(v_addons_unit_total, 2);
     v_line_total := round((v_base_price + v_addons_unit_total) * v_quantity, 2);

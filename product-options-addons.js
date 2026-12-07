@@ -85,11 +85,21 @@
     return new Set((selections || []).map((item) => String(item[idKey] || "")));
   }
 
+  function selectedAddonQuantities(selections) {
+    return new Map((selections || []).map((item) => {
+      const quantity = item.quantity == null ? 1 : Number(item.quantity);
+      return [
+        String(item.addon_id || ""),
+        Number.isInteger(quantity) && quantity >= 0 && quantity <= 99 ? quantity : 0
+      ];
+    }));
+  }
+
   function open(product, initial = null, onSave = () => {}) {
     const config = getForProduct(product.id);
 
     const initialOptions = selectedIds(initial?.optionSelections, "choice_id");
-    const initialAddons = selectedIds(initial?.addonSelections, "addon_id");
+    const initialAddons = selectedAddonQuantities(initial?.addonSelections);
     const stock = Math.max(0, Number(initial?.stock ?? product.stock ?? 1));
     const quantity = Math.min(stock || 1, Math.max(1, Number(initial?.quantity || 1)));
 
@@ -113,6 +123,8 @@
                 ${group.choices.map((choice) => `
                   <label class="product-option-pill">
                     <input type="radio" name="option-${escapeHtml(group.id)}" value="${escapeHtml(choice.id)}"
+                      data-optional-choice="${group.is_required ? "false" : "true"}"
+                      data-selected="${initialOptions.has(String(choice.id)) ? "true" : "false"}"
                       ${initialOptions.has(String(choice.id)) ? "checked" : ""}>
                     <span>${escapeHtml(choice.name)}</span>
                   </label>
@@ -122,28 +134,81 @@
           `).join("")}
           ${config.addons.length ? `
             <section class="product-option-group">
-              <div class="product-option-heading"><h3>Add-ons <span class="product-option-optional">Optional</span></h3></div>
+              <div class="product-option-heading"><h3>Add-ons <span class="product-option-optional">Optional</span></h3><p>Choose add-on quantities for each product unit.</p></div>
               <div class="product-addon-list">
                 ${config.addons.map((addon) => `
-                  <label class="product-addon-choice">
-                    <input type="checkbox" name="product-addon" value="${escapeHtml(addon.id)}"
-                      ${initialAddons.has(String(addon.id)) ? "checked" : ""}>
-                    <span>${escapeHtml(addon.name)}</span>
-                    <strong>${Number(addon.price || 0) > 0 ? `+${money(addon.price)}` : "Free"}</strong>
-                  </label>
+                  <div class="product-addon-choice" data-addon-id="${escapeHtml(addon.id)}">
+                    <div class="product-addon-copy">
+                      <strong>${escapeHtml(addon.name)}</strong>
+                      <small>${Number(addon.price || 0) > 0 ? `${money(addon.price)} each` : "Free"}</small>
+                    </div>
+                    <div class="product-addon-quantity" role="group" aria-label="${escapeHtml(addon.name)} quantity">
+                      <button type="button" data-addon-decrease aria-label="Decrease ${escapeHtml(addon.name)} quantity" ${Number(initialAddons.get(String(addon.id)) || 0) < 1 ? "disabled" : ""}>−</button>
+                      <span data-addon-quantity>${Number(initialAddons.get(String(addon.id)) || 0)}</span>
+                      <button type="button" data-addon-increase aria-label="Increase ${escapeHtml(addon.name)} quantity" ${Number(initialAddons.get(String(addon.id)) || 0) >= 99 ? "disabled" : ""}>+</button>
+                    </div>
+                  </div>
                 `).join("")}
               </div>
+              <div class="product-addon-summary" data-addon-summary aria-live="polite"></div>
             </section>
           ` : ""}
-          <label class="product-options-quantity">Quantity
+          ${config.addons.length ? `<label class="product-options-quantity">Quantity
             <input name="options-quantity" type="number" min="1" max="${stock || 1}" value="${quantity}" required>
-          </label>
+          </label>` : ""}
           <p class="product-options-error" role="alert" hidden></p>
         </div>
         <button type="button" class="primary-button full" data-options-save>Save Options</button>
       </div>`;
 
     const error = dialog.querySelector(".product-options-error");
+    const quantityInput = dialog.querySelector('[name="options-quantity"]');
+    dialog.querySelectorAll('input[type="radio"][data-optional-choice="true"]').forEach((input) => {
+      input.addEventListener("click", () => {
+        if (input.checked && input.dataset.selected === "true") {
+          input.checked = false;
+          input.dataset.selected = "false";
+        }
+      });
+      input.addEventListener("change", () => {
+        [...dialog.querySelectorAll('input[type="radio"]')]
+          .filter((choice) => choice.name === input.name)
+          .forEach((choice) => {
+          choice.dataset.selected = String(choice.checked);
+        });
+      });
+    });
+    const addonSubtotal = () => [...dialog.querySelectorAll(".product-addon-choice")]
+      .reduce((total, row) => {
+        const addon = config.addons.find((item) => String(item.id) === row.dataset.addonId);
+        const quantity = Number(row.querySelector("[data-addon-quantity]").textContent);
+        return total + Math.max(0, Number(addon?.price || 0)) * quantity;
+      }, 0);
+    const updateAddonSummary = () => {
+      const summary = dialog.querySelector("[data-addon-summary]");
+      if (!summary) return;
+      const perProduct = addonSubtotal();
+      const productQuantity = Number(quantityInput.value || 1);
+      summary.innerHTML = `<span>Add-ons subtotal per product</span><strong>${money(perProduct)}</strong>${
+        productQuantity > 1
+          ? `<small>Applied to ${productQuantity} product units: ${money(perProduct * productQuantity)}</small>`
+          : ""
+      }`;
+    };
+    dialog.querySelectorAll(".product-addon-choice").forEach((row) => {
+      const quantityLabel = row.querySelector("[data-addon-quantity]");
+      const update = (delta) => {
+        const nextQuantity = Math.max(0, Math.min(99, Number(quantityLabel.textContent) + delta));
+        quantityLabel.textContent = String(nextQuantity);
+        row.querySelector("[data-addon-decrease]").disabled = nextQuantity === 0;
+        row.querySelector("[data-addon-increase]").disabled = nextQuantity === 99;
+        updateAddonSummary();
+      };
+      row.querySelector("[data-addon-decrease]").addEventListener("click", () => update(-1));
+      row.querySelector("[data-addon-increase]").addEventListener("click", () => update(1));
+    });
+    quantityInput?.addEventListener("input", updateAddonSummary);
+    updateAddonSummary();
     dialog.querySelector("[data-options-close]").addEventListener("click", () => dialog.close());
     dialog.querySelector("[data-options-save]").addEventListener("click", () => {
       const optionSelections = [];
@@ -165,15 +230,20 @@
         });
       }
 
-      const addonSelections = [...dialog.querySelectorAll('input[name="product-addon"]:checked')]
-        .map((input) => config.addons.find((addon) => String(addon.id) === input.value))
-        .filter(Boolean)
-        .map((addon) => ({
-          addon_id: addon.id,
-          name: addon.name,
-          unit_price: Number(addon.price || 0)
-        }));
-      const chosenQuantity = Number(dialog.querySelector('[name="options-quantity"]').value);
+      const addonSelections = [...dialog.querySelectorAll(".product-addon-choice")]
+        .map((row) => {
+          const addon = config.addons.find((candidate) => String(candidate.id) === row.dataset.addonId);
+          const quantity = Number(row.querySelector("[data-addon-quantity]").textContent);
+          if (!addon || quantity === 0) return null;
+          return {
+            addon_id: addon.id,
+            name: addon.name,
+            unit_price: Number(addon.price || 0),
+            quantity
+          };
+        })
+        .filter(Boolean);
+      const chosenQuantity = quantityInput ? Number(quantityInput.value) : quantity;
       if (!Number.isInteger(chosenQuantity) || chosenQuantity < 1 || chosenQuantity > stock) {
         error.textContent = "Please enter a valid quantity within the available stock.";
         error.hidden = false;
@@ -204,7 +274,9 @@
         valid = false;
         return selection;
       }
-      return { ...selection, name: addon.name, unit_price: Number(addon.price || 0) };
+      const quantity = selection.quantity == null ? 1 : Number(selection.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) valid = false;
+      return { ...selection, name: addon.name, unit_price: Number(addon.price || 0), quantity };
     });
     return valid;
   }
