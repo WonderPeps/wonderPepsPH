@@ -2608,3 +2608,66 @@ body.storefront-page.page-scroll-locked {
 .storefront-page .product-card .price-row .discount-original-price {
   margin-left: 0;
 }
+
+.storefront-page .choose-options-button {
+  border: 1px solid #efb4c9;
+  background: #fff0f5;
+  color: #a52e5c;
+}
+.product-options-dialog {
+  width: min(560px, calc(100% - 32px));
+  max-width: 560px;
+  max-height: min(88vh, 760px);
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  color: #493541;
+  box-shadow: 0 24px 80px #38202b40;
+}
+.product-options-dialog::backdrop { background: #24182080; }
+.product-options-card { display: grid; gap: 16px; max-height: inherit; padding: 20px; }
+.product-options-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.product-options-header h2 { margin: 3px 0 0; color: #572b40; }
+.product-options-product { margin: 0; font-weight: 750; color: #743d54; }
+.product-options-content { display: grid; gap: 16px; overflow-y: auto; overscroll-behavior: contain; }
+.product-option-group { display: grid; gap: 9px; padding: 13px; border: 1px solid #f2d5e0; border-radius: 16px; background: #fffafd; }
+.product-option-heading h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0; font-size: .96rem; color: #60354a; }
+.product-option-heading p { margin: 5px 0 0; color: #816777; font-size: .84rem; line-height: 1.45; }
+.product-option-required, .product-option-optional { display: inline-flex; border-radius: 999px; padding: 3px 8px; background: #ffe6ef; color: #a93260; font-size: .68rem; font-weight: 750; }
+.product-option-optional { background: #fff1f6; color: #8c6474; }
+.product-option-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.product-option-pill { cursor: pointer; }
+.product-option-pill input { position: absolute; opacity: 0; pointer-events: none; }
+.product-option-pill span { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; padding: 7px 14px; border: 1px solid #f0bfd0; border-radius: 999px; background: #fff; color: #713e54; font-size: .88rem; font-weight: 650; }
+.product-option-pill input:checked + span { border-color: #df6090; background: #ffe8f0; color: #a52f60; box-shadow: inset 0 0 0 1px #df6090; }
+.product-option-pill input:focus-visible + span { outline: 2px solid #c43d75; outline-offset: 2px; }
+.product-addon-list { display: grid; gap: 7px; }
+.product-addon-choice { display: grid; grid-template-columns: 19px 1fr auto; align-items: center; gap: 9px; padding: 9px 10px; border: 1px solid #f4dce5; border-radius: 12px; background: #fff; cursor: pointer; }
+.product-addon-choice input { accent-color: #d94e79; }
+.product-addon-choice strong { color: #ad3866; font-size: .84rem; }
+.product-options-quantity { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .9rem; font-weight: 700; }
+.product-options-quantity input { width: 90px; min-height: 40px; padding: 7px 10px; border: 1px solid #efc8d6; border-radius: 10px; }
+.product-options-error { margin: 0; color: #b4234a; font-size: .84rem; }
+.checkout-order-summary { margin-top: 12px; }
+.checkout-summary-item { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid #f2e3e9; font-size: .85rem; }
+.checkout-summary-item:last-child { border-bottom: 0; }
+.checkout-summary-item > div:first-child { display: flex; justify-content: space-between; gap: 12px; }
+.checkout-summary-details { color: #805c6d; line-height: 1.45; }
+.checkout-summary-addon { color: #a93260; }
+.cart-item .cart-line-options { color: #805c6d; font-size: .78rem; line-height: 1.4; }
+.cart-item .cart-line-options p { margin: 3px 0; }
+.cart-item .cart-edit-options { margin-top: 6px; padding: 5px 9px; font-size: .74rem; }
+.cart-item .cart-line-unit-addons { color: #a93260; font-size: .78rem; }
+@media (max-width: 640px) {
+  .product-options-dialog {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(90dvh, 760px);
+    margin: 0;
+    border-radius: 22px 22px 0 0;
+  }
+  .product-options-card { padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}

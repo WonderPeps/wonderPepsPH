@@ -26,3 +26,11 @@ The next upgrade is Supabase for:
 - online image storage
 - editing from any device
 
+## Product Options & Add-ons
+
+The storefront and admin dashboard use the existing Supabase integration. Review `product-options-addons.sql` against the target project's live schema and manually run it in the Supabase Dashboard SQL Editor; it is not run by the website or deployment. Test the migration and admin authorization in a staging Supabase project first. In particular, confirm the deployed `public.is_admin()` function, existing order-table policies/triggers, and order-to-sales reporting before applying it to production.
+
+Deploy the `add-and-option-system` branch as a Vercel Preview and test against a non-production Supabase project. Existing storefront code can continue placing orders for products without assigned options/add-ons, but do not assign required groups until the feature storefront is deployed. Do not merge the branch into `main` until the preview and database setup have been verified.
+
+Paid add-ons are included once in the validated order subtotal and item line totals. The checked-in sales tracker reads `sales_records` and does not automatically import storefront orders; verify any database-side sales synchronization separately before relying on the tracker for these orders.
+

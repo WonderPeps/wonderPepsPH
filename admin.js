@@ -3207,6 +3207,16 @@ function getOrderReferenceLabel(order) {
   return order?.order_ref || order?.order_reference || "—";
 }
 
+function renderOrderItemCustomizations(item) {
+  const options = Array.isArray(item.option_selections) ? item.option_selections : [];
+  const addons = Array.isArray(item.addon_selections) ? item.addon_selections : [];
+  if (!options.length && !addons.length) return "";
+  return `<div class="order-option-snapshots">
+    ${options.map((selection) => `<span class="order-option-snapshot">${escapeHtml(selection.group_name || "Option")}: ${escapeHtml(selection.choice_name || "")}</span>`).join("")}
+    ${addons.map((addon) => `<span class="order-addon-snapshot">${escapeHtml(addon.name || "Add-on")} · +${formatCurrency(addon.unit_price || 0)} / unit</span>`).join("")}
+  </div>`;
+}
+
 function getFilteredOrders(list = orders) {
   const search = String(ordersSearch?.value || "").trim().toLowerCase();
 
@@ -3365,7 +3375,6 @@ async function viewOrderReceipt(order) {
 
 async function updateOrderPaymentStatus(id, paymentStatus) {
   try {
-    const approvingPayment = paymentStatus === "Approved";
     const rejectingPayment = paymentStatus === "Rejected";
     const { data: order, error: orderError } = await supabaseClient
       .from("orders")
@@ -3376,225 +3385,23 @@ async function updateOrderPaymentStatus(id, paymentStatus) {
     if (orderError) {
       throw orderError;
     }
-const reversingApprovedPayment =
-  rejectingPayment &&
-  order.payment_status === "Approved" &&
-  order.stock_deducted;
-
-if (reversingApprovedPayment) {
-  const confirmed = confirm(
-    "Reject this approved payment? The deducted inventory will be restored."
-  );
-
-  if (!confirmed) {
-    return;
-  }
-}
-    /*
-     * Deduct inventory only when payment is approved
-     * and only if this order has not deducted stock before.
-     */
-    if (approvingPayment && !order.stock_deducted) {
-      const { data: orderItems, error: itemsError } =
-        await supabaseClient
-          .from("order_items")
-          .select(
-            "product_id, variant_id, quantity"
-          )
-          .eq("order_id", id);
-
-      if (itemsError) {
-        throw itemsError;
-      }
-
-      for (const item of orderItems || []) {
-        const orderedQuantity = Number(item.quantity || 0);
-const variantId =
-  item.variant_id && String(item.variant_id) !== "null"
-    ? item.variant_id
-    : null;
-
-const productId =
-  item.product_id && String(item.product_id) !== "null"
-    ? item.product_id
-    : null;
-        if (orderedQuantity < 1) continue;
-
-        if (variantId) {
-          const { data: variant, error: variantError } =
-            await supabaseClient
-              .from("product_variants")
-              .select("id, stock")
-              .eq("id", variantId)
-              .single();
-
-          if (variantError) {
-            throw variantError;
-          }
-
-          const currentStock = Number(variant.stock || 0);
-
-          if (orderedQuantity > currentStock) {
-            throw new Error(
-              `Not enough variant stock. Available: ${currentStock}, ordered: ${orderedQuantity}.`
-            );
-          }
-
-          const { error: variantUpdateError } =
-            await supabaseClient
-              .from("product_variants")
-              .update({
-                stock: currentStock - orderedQuantity,
-                updated_at: new Date().toISOString()
-              })
-              .eq("id", variantId);
-
-          if (variantUpdateError) {
-            throw variantUpdateError;
-          }
-        } else if (productId) {
-          const { data: product, error: productError } =
-            await supabaseClient
-              .from("products")
-              .select("id, stock")
-              .eq("id", productId)
-              .single();
-
-          if (productError) {
-            throw productError;
-          }
-
-          const currentStock = Number(product.stock || 0);
-
-          if (orderedQuantity > currentStock) {
-            throw new Error(
-              `Not enough product stock. Available: ${currentStock}, ordered: ${orderedQuantity}.`
-            );
-          }
-
-          const { error: productUpdateError } =
-            await supabaseClient
-              .from("products")
-              .update({
-                stock: currentStock - orderedQuantity,
-                updated_at: new Date().toISOString()
-              })
-              .eq("id", productId);
-
-          if (productUpdateError) {
-            throw productUpdateError;
-          }
-        }
-      }
+    if (rejectingPayment && order.payment_status === "Approved" && order.stock_deducted) {
+      const confirmed = confirm(
+        "Reject this approved payment? The deducted inventory will be restored."
+      );
+      if (!confirmed) return;
     }
-/*
- * Restore inventory when an approved payment is changed to rejected.
- */
-if (reversingApprovedPayment) {
-  const { data: orderItems, error: itemsError } =
-    await supabaseClient
-      .from("order_items")
-      .select("product_id, variant_id, quantity")
-      .eq("order_id", id);
 
-  if (itemsError) {
-    throw itemsError;
-  }
-
-  for (const item of orderItems || []) {
-    const orderedQuantity = Number(item.quantity || 0);
-
-    const variantId =
-   item.variant_id && String(item.variant_id) !== "null"
-    ? item.variant_id
-    : null;
-
-   const productId =
-   item.product_id && String(item.product_id) !== "null"
-    ? item.product_id
-    : null;
-
-    if (orderedQuantity < 1) continue;
-
-    if (variantId) {
-       const { data: variant, error: variantError } =
-  await supabaseClient
-    .from("product_variants")
-    .select("id, stock")
-    .eq("id", variantId)
-    .single();
-
-      if (variantError) {
-        throw variantError;
-      }
-
-      const currentStock = Number(variant.stock || 0);
-
-      const { error: variantUpdateError } =
-        await supabaseClient
-          .from("product_variants")
-          .update({
-            stock: currentStock + orderedQuantity,
-            updated_at: new Date().toISOString()
-          })
-          .eq("id", variantId);
-
-      if (variantUpdateError) {
-        throw variantUpdateError;
-      }
-    } else if (productId) {
-      const { data: product, error: productError } =
-        await supabaseClient
-          .from("products")
-          .select("id, stock")
-          .eq("id", productId)
-          .single();
-
-      if (productError) {
-        throw productError;
-      }
-
-      const currentStock = Number(product.stock || 0);
-
-      const { error: productUpdateError } =
-        await supabaseClient
-          .from("products")
-          .update({
-            stock: currentStock + orderedQuantity,
-            updated_at: new Date().toISOString()
-          })
-          .eq("id", productId);
-
-      if (productUpdateError) {
-        throw productUpdateError;
-      }
-    }
-  }
-}
-    const updatePayload = {
-      payment_status: paymentStatus,
-      updated_at: new Date().toISOString()
-    };
-
-    if (approvingPayment && !order.stock_deducted) {
-      updatePayload.stock_deducted = true;
-    }
-     if (reversingApprovedPayment) {
-  updatePayload.stock_deducted = false;
-}
-    const { error: updateError } = await supabaseClient
-      .from("orders")
-      .update(updatePayload)
-      .eq("id", id);
-
-    if (updateError) {
-      throw updateError;
-    }
+    const { error: updateError } = await supabaseClient.rpc("set_order_payment_status", {
+      p_order_id: String(id),
+      p_payment_status: paymentStatus
+    });
+    if (updateError) throw updateError;
 
     await loadOrders();
 
     alert(
-      approvingPayment
+      paymentStatus === "Approved"
         ? `${order.receipt_image ? "Payment" : "Order"} approved and stock updated.`
         : `${order.receipt_image ? "Payment" : "Order"} marked as ${paymentStatus}.`
     );
@@ -3751,6 +3558,8 @@ function renderOrders(ordersToRender) {
       `
       : ""
   }
+
+  ${renderOrderItemCustomizations(item)}
 
   <div class="tiny-note">
     Qty: ${Number(item.quantity || 0)}
@@ -4149,7 +3958,9 @@ const shippingAddress = shippingLines.length
               <div class="order-product-row">
                 <div>
                   <strong>${escapeHtml(item.product_name || "Product")}</strong>
+                  ${item.variant_name ? `<div class="tiny-note">Variant: ${escapeHtml(item.variant_name)}</div>` : ""}
                   <div class="tiny-note">Qty ${Number(item.quantity || 0)}</div>
+                  ${renderOrderItemCustomizations(item)}
                 </div>
                 <div class="order-product-prices">
                 ${Number(item.discount_amount || 0) > 0 ? `<small><del>${currency(Number(item.original_unit_price || 0) * Number(item.quantity || 0))}</del></small><small class="order-discount-note">${escapeHtml(item.discount_name || "Discount")} · −${currency(Number(item.discount_amount || 0) * Number(item.quantity || 0))}</small>` : ""}
