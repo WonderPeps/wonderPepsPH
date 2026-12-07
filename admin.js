@@ -3213,7 +3213,7 @@ function renderOrderItemCustomizations(item) {
   if (!options.length && !addons.length) return "";
   const productQuantity = Math.max(0, Number(item.quantity || 0));
   const optionsSection = options.length ? `
-    <section class="order-config-section">
+    <section class="order-config-section order-config-options-section">
       <h5>Selected Options</h5>
       <ul class="order-config-options">
         ${options.map((selection) => `
@@ -3225,7 +3225,7 @@ function renderOrderItemCustomizations(item) {
       </ul>
     </section>` : "";
   const addonsSection = addons.length ? `
-    <section class="order-config-section">
+    <section class="order-config-section order-config-addons-section">
       <h5>Add-ons</h5>
       <ul class="order-config-addons">
         ${addons.map((addon) => {
@@ -3239,12 +3239,12 @@ function renderOrderItemCustomizations(item) {
             <li class="order-config-addon">
               <div class="order-addon-name">
                 <strong>${escapeHtml(addon.name || "Add-on")}</strong>
-                <small>${quantity} per product${productQuantity > 1 ? ` · ${quantity * productQuantity} total for packing` : ""}</small>
+                <small>Quantity: ${quantity} per product${productQuantity > 1 ? ` · ${quantity * productQuantity} total for ${productQuantity} products` : ""}</small>
               </div>
               <div class="order-addon-prices">
-                <span><small>Unit</small><strong>${priceLabel(unitPrice)}</strong></span>
-                <span><small>Per product</small><strong>${priceLabel(perProductTotal)}</strong></span>
-                ${productQuantity > 1 ? `<span><small>Order total</small><strong>${priceLabel(lineTotal)}</strong></span>` : ""}
+                <span><small>Unit price</small><strong>${priceLabel(unitPrice)}</strong></span>
+                <span><small>Per-product total</small><strong>${priceLabel(perProductTotal)}</strong></span>
+                ${productQuantity > 1 ? `<span><small>Packing total</small><strong>${priceLabel(lineTotal)}</strong></span>` : `<span><small>Total</small><strong>${priceLabel(perProductTotal)}</strong></span>`}
               </div>
             </li>`;
         }).join("")}
