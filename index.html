@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="customer-locked">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -19,8 +19,8 @@
   </script>
   <link rel="stylesheet" href="styles.css?v=checkout-qr-lightbox-v1" />
   <link rel="stylesheet" href="storefront.css?v=discount-system-v1" />
-</head>
-<body class="storefront-page settings-loading">
+<style>html.customer-locked body > :not(#gateStatus):not(script){display:none!important}html:not(.customer-locked) #gateStatus{display:none}</style></head>
+<body class="storefront-page settings-loading"><p id="gateStatus" role="status">Checking account… <a href="account.html?enter=1">Account</a></p>
   <header class="site-header">
     <a class="brand" href="#home" aria-label="Wonder Peps home">
       <img id="brandLogo" class="brand-logo" alt="Shop logo" hidden />
@@ -28,7 +28,7 @@
       <span id="brandName">Wonder Peps <small>PH</small><span class="brand-heart" aria-hidden="true">♥</span></span>
     </a>
     <nav class="storefront-nav" aria-label="Storefront navigation">
-      <a class="shop-link" href="#shop">Shop</a>
+      <a class="shop-link" href="#shop">Shop</a><a href="account.html" aria-label="My account">My Account</a>
 
       <button
         id="favoritesButton"
@@ -522,10 +522,5 @@
   </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase.js"></script>
-<script src="variants.js"></script>
-<script src="favorites.js?v=prune-deleted-v1"></script>
-<script src="philippine-address.js?v=close-address-list-v5"></script>
-<script src="checkout-payment-v18.js?v=discount-system-v1"></script>
-</body>
+<script src="supabase.js"></script><script type="application/json" id="shopScripts">["variants.js", "favorites.js?v=prune-deleted-v1", "philippine-address.js?v=close-address-list-v5", "checkout-payment-v18.js?v=discount-system-v1"]</script><script src="customer-gate.js"></script></body>
 </html>
