@@ -22,6 +22,8 @@
   let selectedGroupProducts = new Set();
   let selectedAddonProducts = new Set();
   let activeTab = "groups";
+  let savingGroup = false;
+  let savingAddon = false;
 
   root.innerHTML = `
     <div class="admin-section-header"><div><h2>Options &amp; Add-ons</h2><p class="tiny-note">Configure product choices and optional extras for customers.</p></div></div>
@@ -31,45 +33,71 @@
     </div>
     <p class="options-admin-status" role="status" aria-live="polite"></p>
     <section data-options-panel="groups">
-      <form id="optionGroupForm" class="admin-form options-admin-form">
-        <h3 id="optionGroupFormTitle">Create option group</h3>
-        <input type="hidden" name="id">
-        <label>Group name<input name="name" maxlength="100" required placeholder="e.g. Syringe size"></label>
-        <label>Description or customer instructions<textarea name="description" rows="2" maxlength="500" placeholder="These options are for syringe sizes."></textarea></label>
-        <div class="options-inline-fields">
-          <label class="chip-toggle"><input name="is_required" type="checkbox"> Required</label>
-          <label class="chip-toggle"><input name="is_enabled" type="checkbox" checked> Enabled</label>
-          <label>Display order<input name="sort_order" type="number" step="1" value="0"></label>
-        </div>
-        <div class="options-admin-subheading"><strong>Choices</strong><button type="button" class="secondary-button" data-add-choice>Add choice</button></div>
-        <div class="options-choice-editor"></div>
-        <div class="options-admin-subheading"><strong>Assigned products</strong><span class="tiny-note">Choose one or more products.</span></div>
-        <input class="search-field options-product-search" type="search" placeholder="Search products">
-        <div class="options-product-selector"></div>
-        <div class="modal-actions"><button type="button" class="secondary-button" data-cancel-group hidden>Cancel edit</button><button type="submit" class="primary-button">Save option group</button></div>
-      </form>
+      <div class="options-record-toolbar">
+        <label class="options-record-search">Search option groups<input type="search" data-group-search placeholder="Search by name, choice, or product"></label>
+        <button type="button" class="primary-button" data-new-group>＋ New group</button>
+      </div>
       <div class="options-admin-list" data-option-group-list><p class="empty">Loading option groups…</p></div>
+      <dialog id="optionGroupDialog" class="options-admin-dialog">
+        <form id="optionGroupForm" class="admin-form options-admin-form">
+          <div class="options-form-heading"><div><p class="eyebrow">Product Options</p><h3 id="optionGroupFormTitle">Create option group</h3></div><button type="button" class="options-dialog-close" data-close-group aria-label="Close dialog">×</button></div>
+          <input type="hidden" name="id">
+          <section class="options-form-section">
+            <h4>Group details</h4>
+            <label>Group name<input name="name" maxlength="100" required placeholder="e.g. Syringe size"></label>
+            <label>Description or customer instructions<textarea name="description" rows="2" maxlength="500" placeholder="These options are for syringe sizes."></textarea></label>
+            <div class="options-form-controls">
+              <label class="chip-toggle"><input name="is_required" type="checkbox"> Required</label>
+              <label class="chip-toggle"><input name="is_enabled" type="checkbox" checked> Enabled</label>
+              <label class="options-order-field">Display order<input name="sort_order" type="number" step="1" value="0"></label>
+            </div>
+          </section>
+          <section class="options-form-section">
+            <div class="options-admin-subheading"><div><h4>Choices</h4><p>Set the names and display order customers will see.</p></div><button type="button" class="secondary-button options-add-choice" data-add-choice>＋ Add choice</button></div>
+            <div class="options-choice-editor"></div>
+          </section>
+          <section class="options-form-section">
+            <div class="options-admin-subheading"><div><h4>Assigned products</h4><p>Choose one or more products for this group.</p></div><span class="options-selected-count" data-selected-product-count>0 selected</span></div>
+            <input class="search-field options-product-search" type="search" placeholder="Search products">
+            <div class="options-product-selector"></div>
+          </section>
+          <footer class="options-form-actions"><button type="button" class="secondary-button" data-cancel-group>Cancel</button><button type="submit" class="primary-button">Save changes</button></footer>
+        </form>
+      </dialog>
     </section>
     <section data-options-panel="addons" hidden>
-      <form id="productAddonForm" class="admin-form options-admin-form">
-        <h3 id="productAddonFormTitle">Create add-on</h3>
-        <input type="hidden" name="id">
-        <label>Add-on name<input name="name" maxlength="100" required placeholder="e.g. Gift wrapping"></label>
-        <div class="options-inline-fields">
-          <label>Price (PHP)<input name="price" type="number" min="0" step="0.01" value="0" required></label>
-          <label>Display order<input name="sort_order" type="number" step="1" value="0"></label>
-          <label class="chip-toggle"><input name="is_enabled" type="checkbox" checked> Enabled</label>
-        </div>
-        <div class="options-admin-subheading"><strong>Assigned products</strong><span class="tiny-note">Choose one or more products.</span></div>
-        <input class="search-field options-product-search" type="search" placeholder="Search products">
-        <div class="options-product-selector"></div>
-        <div class="modal-actions"><button type="button" class="secondary-button" data-cancel-addon hidden>Cancel edit</button><button type="submit" class="primary-button">Save add-on</button></div>
-      </form>
+      <div class="options-record-toolbar">
+        <label class="options-record-search">Search add-ons<input type="search" data-addon-search placeholder="Search by name or product"></label>
+        <button type="button" class="primary-button" data-new-addon>＋ New add-on</button>
+      </div>
       <div class="options-admin-list" data-addon-list><p class="empty">Loading add-ons…</p></div>
+      <dialog id="productAddonDialog" class="options-admin-dialog">
+        <form id="productAddonForm" class="admin-form options-admin-form">
+          <div class="options-form-heading"><div><p class="eyebrow">Add-ons</p><h3 id="productAddonFormTitle">Create add-on</h3></div><button type="button" class="options-dialog-close" data-close-addon aria-label="Close dialog">×</button></div>
+          <input type="hidden" name="id">
+          <section class="options-form-section">
+            <h4>Add-on details</h4>
+            <label>Add-on name<input name="name" maxlength="100" required placeholder="e.g. Gift wrapping"></label>
+            <div class="options-form-controls">
+              <label>Price (PHP)<input name="price" type="number" min="0" step="0.01" value="0" required></label>
+              <label class="options-order-field">Display order<input name="sort_order" type="number" step="1" value="0"></label>
+              <label class="chip-toggle"><input name="is_enabled" type="checkbox" checked> Enabled</label>
+            </div>
+          </section>
+          <section class="options-form-section">
+            <div class="options-admin-subheading"><div><h4>Assigned products</h4><p>Choose one or more products for this add-on.</p></div><span class="options-selected-count" data-selected-product-count>0 selected</span></div>
+            <input class="search-field options-product-search" type="search" placeholder="Search products">
+            <div class="options-product-selector"></div>
+          </section>
+          <footer class="options-form-actions"><button type="button" class="secondary-button" data-cancel-addon>Cancel</button><button type="submit" class="primary-button">Save changes</button></footer>
+        </form>
+      </dialog>
     </section>`;
 
   const groupForm = root.querySelector("#optionGroupForm");
   const addonForm = root.querySelector("#productAddonForm");
+  const groupDialog = root.querySelector("#optionGroupDialog");
+  const addonDialog = root.querySelector("#productAddonDialog");
   const status = root.querySelector(".options-admin-status");
   const groupList = root.querySelector("[data-option-group-list]");
   const addonList = root.querySelector("[data-addon-list]");
@@ -81,6 +109,13 @@
   function setStatus(message, isError = false) {
     status.textContent = message;
     status.classList.toggle("is-error", isError);
+  }
+
+  function setFormSaving(form, isSaving) {
+    form.setAttribute("aria-busy", String(isSaving));
+    form.querySelectorAll("button").forEach((button) => {
+      button.disabled = isSaving;
+    });
   }
 
   function setTab(tab) {
@@ -107,6 +142,8 @@
           <span>${esc(product.name)}</span>
         </label>`).join("")
       : '<p class="tiny-note">No products match this search.</p>';
+    form.querySelector("[data-selected-product-count]").textContent =
+      `${selectedProductsFor(form).size} selected`;
   }
 
   function bindProductSelector(form) {
@@ -119,6 +156,8 @@
       const selectedProducts = selectedProductsFor(form);
       if (input.checked) selectedProducts.add(input.value);
       else selectedProducts.delete(input.value);
+      form.querySelector("[data-selected-product-count]").textContent =
+        `${selectedProducts.size} selected`;
     });
   }
 
@@ -150,9 +189,8 @@
     groupForm.elements.sort_order.value = "0";
     groupForm.querySelector(".options-choice-editor").replaceChildren(choiceMarkup());
     setSelectedProducts([], groupForm);
-    groupForm.querySelector("[data-cancel-group]").hidden = true;
     root.querySelector("#optionGroupFormTitle").textContent = "Create option group";
-    groupForm.querySelector('[type="submit"]').textContent = "Save option group";
+    groupForm.querySelector('[type="submit"]').textContent = "Save changes";
   }
 
   function resetAddonForm() {
@@ -162,27 +200,33 @@
     addonForm.elements.price.value = "0";
     addonForm.elements.sort_order.value = "0";
     setSelectedProducts([], addonForm);
-    addonForm.querySelector("[data-cancel-addon]").hidden = true;
     root.querySelector("#productAddonFormTitle").textContent = "Create add-on";
-    addonForm.querySelector('[type="submit"]').textContent = "Save add-on";
+    addonForm.querySelector('[type="submit"]').textContent = "Save changes";
   }
 
   function renderGroups() {
-    if (!optionGroups.length) {
-      groupList.innerHTML = '<p class="empty">No option groups yet.</p>';
+    const query = root.querySelector("[data-group-search]").value.trim().toLowerCase();
+    const filteredGroups = optionGroups.filter((group) => {
+      const choices = optionChoices.filter((choice) => String(choice.group_id) === String(group.id));
+      const assigned = products.filter((product) =>
+        groupAssignmentsFor(group.id).includes(String(product.id)));
+      return [group.name, group.description, ...choices.map((choice) => choice.name), ...assigned.map((product) => product.name)]
+        .some((value) => String(value || "").toLowerCase().includes(query));
+    });
+    if (!optionGroups.length || !filteredGroups.length) {
+      groupList.innerHTML = `<p class="empty">${optionGroups.length ? "No option groups match your search." : "No option groups yet. Create your first group to get started."}</p>`;
       return;
     }
-    groupList.innerHTML = optionGroups.map((group) => {
+    groupList.innerHTML = filteredGroups.map((group) => {
       const choices = optionChoices.filter((choice) => String(choice.group_id) === String(group.id));
       const assigned = products.filter((product) =>
         groupAssignmentsFor(group.id).includes(String(product.id)));
       return `<article class="options-admin-card">
-        <div class="options-admin-card-copy">
-          <strong>${esc(group.name)} ${group.is_required ? '<span class="product-option-required">Required</span>' : '<span class="product-option-optional">Optional</span>'}</strong>
+        <div class="options-admin-card-main">
+          <div class="options-admin-card-heading"><strong>${esc(group.name)}</strong><span class="${group.is_required ? "product-option-required" : "product-option-optional"}">${group.is_required ? "Required" : "Optional"}</span><span class="${group.is_enabled ? "options-enabled" : "options-disabled"}">${group.is_enabled ? "Enabled" : "Disabled"}</span></div>
           ${group.description ? `<p>${esc(group.description)}</p>` : ""}
-          <small>${choices.map((choice) => esc(choice.name)).join(" · ") || "No choices"} · Order ${Number(group.sort_order || 0)}</small>
-          <small>Products: ${assigned.map((product) => esc(product.name)).join(", ") || "None"}</small>
-          <small class="${group.is_enabled ? "options-enabled" : "options-disabled"}">${group.is_enabled ? "Enabled" : "Disabled"}</small>
+          <small class="options-admin-meta"><strong>Choices:</strong> ${choices.map((choice) => esc(choice.name)).join(" · ") || "None"} <span>· Order ${Number(group.sort_order || 0)}</span></small>
+          <small class="options-admin-meta"><strong>Products (${assigned.length}):</strong> ${assigned.map((product) => esc(product.name)).join(", ") || "None"}</small>
         </div>
         <div class="options-admin-actions">
           <button type="button" class="secondary-button" data-edit-group="${esc(group.id)}">Edit</button>
@@ -194,18 +238,24 @@
   }
 
   function renderAddons() {
-    if (!addons.length) {
-      addonList.innerHTML = '<p class="empty">No add-ons yet.</p>';
+    const query = root.querySelector("[data-addon-search]").value.trim().toLowerCase();
+    const filteredAddons = addons.filter((addon) => {
+      const assigned = products.filter((product) =>
+        addonAssignmentsFor(addon.id).includes(String(product.id)));
+      return [addon.name, ...assigned.map((product) => product.name)]
+        .some((value) => String(value || "").toLowerCase().includes(query));
+    });
+    if (!addons.length || !filteredAddons.length) {
+      addonList.innerHTML = `<p class="empty">${addons.length ? "No add-ons match your search." : "No add-ons yet. Create your first add-on to get started."}</p>`;
       return;
     }
-    addonList.innerHTML = addons.map((addon) => {
+    addonList.innerHTML = filteredAddons.map((addon) => {
       const assigned = products.filter((product) =>
         addonAssignmentsFor(addon.id).includes(String(product.id)));
       return `<article class="options-admin-card">
-        <div class="options-admin-card-copy">
-          <strong>${esc(addon.name)}</strong><b>${Number(addon.price || 0) > 0 ? money(addon.price) : "Free"}</b>
-          <small>Order ${Number(addon.sort_order || 0)} · Products: ${assigned.map((product) => esc(product.name)).join(", ") || "None"}</small>
-          <small class="${addon.is_enabled ? "options-enabled" : "options-disabled"}">${addon.is_enabled ? "Enabled" : "Disabled"}</small>
+        <div class="options-admin-card-main">
+          <div class="options-admin-card-heading"><strong>${esc(addon.name)}</strong><b class="options-addon-price">${Number(addon.price || 0) > 0 ? money(addon.price) : "Free"}</b><span class="${addon.is_enabled ? "options-enabled" : "options-disabled"}">${addon.is_enabled ? "Enabled" : "Disabled"}</span></div>
+          <small class="options-admin-meta"><strong>Products (${assigned.length}):</strong> ${assigned.map((product) => esc(product.name)).join(", ") || "None"} <span>· Order ${Number(addon.sort_order || 0)}</span></small>
         </div>
         <div class="options-admin-actions">
           <button type="button" class="secondary-button" data-edit-addon="${esc(addon.id)}">Edit</button>
@@ -274,10 +324,8 @@
     const choiceEditor = groupForm.querySelector(".options-choice-editor");
     choiceEditor.replaceChildren(...(choices.length ? choices : [{}]).map(choiceMarkup));
     setSelectedProducts(groupAssignmentsFor(id), groupForm);
-    groupForm.querySelector("[data-cancel-group]").hidden = false;
     root.querySelector("#optionGroupFormTitle").textContent = "Edit option group";
-    groupForm.querySelector('[type="submit"]').textContent = "Update option group";
-    groupForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    groupDialog.showModal();
   }
 
   function beginEditAddon(id) {
@@ -289,14 +337,15 @@
     addonForm.elements.is_enabled.checked = Boolean(addon.is_enabled);
     addonForm.elements.sort_order.value = String(addon.sort_order || 0);
     setSelectedProducts(addonAssignmentsFor(id), addonForm);
-    addonForm.querySelector("[data-cancel-addon]").hidden = false;
     root.querySelector("#productAddonFormTitle").textContent = "Edit add-on";
-    addonForm.querySelector('[type="submit"]').textContent = "Update add-on";
-    addonForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    addonDialog.showModal();
   }
 
   groupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (savingGroup) return;
+    savingGroup = true;
+    setFormSaving(groupForm, true);
     setStatus("Saving option group…");
     try {
       const choices = [...groupForm.querySelectorAll(".options-choice-row")].map((row, index) => {
@@ -328,15 +377,22 @@
       });
       if (error) throw error;
       resetGroupForm();
+      groupDialog.close();
       await load();
       setStatus("Option group saved.");
     } catch (error) {
       setStatus(`Could not save option group: ${error.message}`, true);
+    } finally {
+      savingGroup = false;
+      setFormSaving(groupForm, false);
     }
   });
 
   addonForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (savingAddon) return;
+    savingAddon = true;
+    setFormSaving(addonForm, true);
     setStatus("Saving add-on…");
     try {
       const price = Number(addonForm.elements.price.value);
@@ -357,12 +413,41 @@
       });
       if (error) throw error;
       resetAddonForm();
+      addonDialog.close();
       await load();
       setStatus("Add-on saved.");
     } catch (error) {
       setStatus(`Could not save add-on: ${error.message}`, true);
+    } finally {
+      savingAddon = false;
+      setFormSaving(addonForm, false);
     }
   });
+
+  root.querySelector("[data-new-group]").addEventListener("click", () => {
+    resetGroupForm();
+    groupDialog.showModal();
+    groupForm.elements.name.focus();
+  });
+  root.querySelector("[data-new-addon]").addEventListener("click", () => {
+    resetAddonForm();
+    addonDialog.showModal();
+    addonForm.elements.name.focus();
+  });
+  root.querySelector("[data-close-group]").addEventListener("click", () => groupDialog.close());
+  root.querySelector("[data-close-addon]").addEventListener("click", () => addonDialog.close());
+  groupForm.querySelector("[data-cancel-group]").addEventListener("click", () => groupDialog.close());
+  addonForm.querySelector("[data-cancel-addon]").addEventListener("click", () => addonDialog.close());
+  groupDialog.addEventListener("close", resetGroupForm);
+  addonDialog.addEventListener("close", resetAddonForm);
+  groupDialog.addEventListener("cancel", (event) => {
+    if (savingGroup) event.preventDefault();
+  });
+  addonDialog.addEventListener("cancel", (event) => {
+    if (savingAddon) event.preventDefault();
+  });
+  root.querySelector("[data-group-search]").addEventListener("input", renderGroups);
+  root.querySelector("[data-addon-search]").addEventListener("input", renderAddons);
 
   root.querySelectorAll("[data-options-tab]").forEach((button) =>
     button.addEventListener("click", () => setTab(button.dataset.optionsTab)));
@@ -370,8 +455,6 @@
   bindProductSelector(addonForm);
   groupForm.querySelector("[data-add-choice]").addEventListener("click", () =>
     groupForm.querySelector(".options-choice-editor").append(choiceMarkup()));
-  groupForm.querySelector("[data-cancel-group]").addEventListener("click", resetGroupForm);
-  addonForm.querySelector("[data-cancel-addon]").addEventListener("click", resetAddonForm);
 
   groupList.addEventListener("click", async (event) => {
     const button = event.target.closest("button");
