@@ -97,6 +97,42 @@
   cursor: pointer;
 }
 .info-search button:hover { background: #c93c79; }
+.protocol-category-pills {
+  display: flex;
+  gap: 9px;
+  margin: 16px 0 0;
+  padding: 2px 2px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.protocol-category-pills[hidden] { display: none; }
+.protocol-category-pills::-webkit-scrollbar { display: none; }
+.protocol-category-pill {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 8px 17px;
+  border: 1px solid #f0c4d6;
+  border-radius: 999px;
+  color: #8d2852;
+  background: #fff;
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .18s ease, background .18s ease, border-color .18s ease;
+}
+.protocol-category-pill:hover,
+.protocol-category-pill[aria-pressed="true"] {
+  border-color: #d94b88;
+  color: #fff;
+  background: #d94b88;
+}
+.protocol-category-pill:focus-visible { outline: 2px solid #b52c68; outline-offset: 2px; }
 .info-search-hint { margin: 10px 4px 26px; color: #aa8293; font-size: .82rem; }
 .info-media-grid {
   display: grid;

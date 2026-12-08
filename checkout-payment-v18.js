@@ -2576,11 +2576,11 @@ async function loadStoreMenuItems() {
   const featuredPages = `
     <section class="store-menu-section store-menu-featured" aria-label="Shop information">
       <div class="store-menu-links">
-        <a class="store-menu-link store-menu-page-link" href="coa.html">
+        <a class="store-menu-link store-menu-page-link" data-storefront-quick-link="coa" href="coa.html">
           <span class="store-menu-label">COA</span>
           <span class="store-menu-arrow" aria-hidden="true">›</span>
         </a>
-        <a class="store-menu-link store-menu-page-link" href="protocol.html">
+        <a class="store-menu-link store-menu-page-link" data-storefront-quick-link="protocol" href="protocol.html">
           <span class="store-menu-label">Protocol</span>
           <span class="store-menu-arrow" aria-hidden="true">›</span>
         </a>
@@ -2597,6 +2597,7 @@ async function loadStoreMenuItems() {
     console.error("Could not load menu items:", error.message);
     storeMenuItems.innerHTML = featuredPages +
       `<p class="empty">Other menu items could not be loaded.</p>`;
+    syncStorefrontQuickLinks();
     return;
   }
 
@@ -2631,6 +2632,30 @@ async function loadStoreMenuItems() {
 
   storeMenuItems.innerHTML = featuredPages +
     (managedMenu || `<p class="empty">No other menu items available.</p>`);
+  syncStorefrontQuickLinks();
+}
+
+function syncStorefrontQuickLinks() {
+  const drawerLinks = [...storeMenuItems.querySelectorAll("[data-storefront-quick-link]")];
+  const quickLinks = [...document.querySelectorAll("[data-quick-link]")];
+  let visibleCount = 0;
+  quickLinks.forEach((quickLink) => {
+    const label = quickLink.dataset.quickLink;
+    const sourceLink = drawerLinks.find((link) =>
+      link.dataset.storefrontQuickLink === label);
+    if (!sourceLink) {
+      quickLink.hidden = true;
+      return;
+    }
+
+    quickLink.href = sourceLink.href;
+    quickLink.target = sourceLink.target;
+    if (sourceLink.rel) quickLink.rel = sourceLink.rel;
+    else quickLink.removeAttribute("rel");
+    quickLink.hidden = false;
+    visibleCount += 1;
+  });
+  document.querySelector(".storefront-quick-links").hidden = visibleCount === 0;
 }
 
 function getStoreMenuIcon(item) {
