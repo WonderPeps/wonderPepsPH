@@ -1621,10 +1621,33 @@ html { font-size: 112.5%; }
 .info-media-admin-meta span { color:#9a7a89; font-size:.78rem; }
 #infoMediaUploadForm { margin-bottom:22px; }
 #infoMediaUploadForm input[type="file"] { max-width:100%; }
+.protocol-category-manager { margin:20px 0 22px; padding:18px; border:1px solid #efd6e1; border-radius:18px; background:#fffafd; }
+.protocol-category-manager .admin-section-header { margin-bottom:12px; }
+.protocol-category-manager .admin-section-header h3 { margin:0; color:var(--admin-plum); }
+.protocol-category-form { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:12px; }
+.protocol-category-form label { display:grid; gap:7px; color:#644352; font-size:.88rem; font-weight:800; }
+.protocol-category-form input,
+.protocol-category-form button { min-height:42px; }
+.protocol-category-list { display:grid; gap:8px; }
+.protocol-category-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 12px; border:1px solid #f0d9e3; border-radius:13px; background:#fff; }
+.protocol-category-row.is-hidden { opacity:.68; }
+.protocol-category-meta { display:grid; min-width:0; gap:3px; }
+.protocol-category-meta strong { overflow-wrap:anywhere; }
+.protocol-category-meta small { color:#9a7a89; }
+.protocol-category-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.protocol-category-actions button { min-height:34px; padding:6px 10px; }
+#protocolCategoryStatus:empty { display:none; }
+#protocolMediaAdminFilterField { display:grid; gap:5px; }
 @media(max-width:520px) {
   .info-media-admin-row { gap:9px; padding:9px; }
   .info-media-admin-preview { width:48px; height:48px; flex-basis:48px; }
   .info-media-admin-row .secondary-button { padding:8px 10px; }
+  .protocol-category-manager { padding:13px; }
+  .protocol-category-form { grid-template-columns:1fr; }
+  .protocol-category-form button { width:100%; }
+  .protocol-category-row { grid-template-columns:minmax(0,1fr); align-items:stretch; }
+  .protocol-category-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .protocol-category-actions button { width:100%; }
 }
 
 

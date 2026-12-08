@@ -4,9 +4,13 @@
   const input = document.getElementById("infoSearchInput");
   const form = document.getElementById("infoSearchForm");
   const hint = document.getElementById("infoSearchHint");
+  const categoryPills = document.getElementById("protocolCategoryPills");
   if (!pageKey || !grid || typeof supabaseClient === "undefined") return;
 
   let mediaItems = [];
+  let categories = [];
+  let selectedCategoryId = "all";
+  let categoryLoadError = "";
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[char]));
@@ -58,8 +62,8 @@
       const searching = Boolean(input.value.trim());
       grid.innerHTML = `<div class="info-empty">
         <span class="info-empty-heart" aria-hidden="true">♡</span>
-        <strong>${searching ? "No matching items found." : `No ${pageKey} content has been added yet.`}</strong>
-        <span>${searching ? "Try another keyword." : "When media is added, you can find it here."}</span>
+        <strong>${searching || selectedCategoryId !== "all" ? "No matching items found." : `No ${pageKey} content has been added yet.`}</strong>
+        <span>${searching || selectedCategoryId !== "all" ? "Try another search or category." : "When media is added, you can find it here."}</span>
       </div>`;
       return;
     }
@@ -78,18 +82,48 @@
 
   function applySearch() {
     const query = input.value.trim().toLowerCase();
-    const filtered = mediaItems.filter((item) =>
-      String(item.title || "").toLowerCase().includes(query)
-    );
+    const filtered = mediaItems.filter((item) => {
+      const matchesQuery = String(item.title || "").toLowerCase().includes(query);
+      const matchesCategory = selectedCategoryId === "all" ||
+        String(item.category_id || "") === selectedCategoryId;
+      return matchesQuery && matchesCategory;
+    });
     render(filtered);
-    hint.textContent = query
-      ? `${filtered.length} result${filtered.length === 1 ? "" : "s"} found.`
-      : `Browse the ${pageKey} collection.`;
+    if (categoryLoadError) {
+      hint.textContent = categoryLoadError;
+    } else if (query || selectedCategoryId !== "all") {
+      hint.textContent = `${filtered.length} result${filtered.length === 1 ? "" : "s"} found.`;
+    } else {
+      hint.textContent = `Browse the ${pageKey} collection.`;
+    }
+  }
+
+  function renderCategoryPills() {
+    if (pageKey !== "protocol" || !categoryPills) return;
+    categoryPills.innerHTML = [
+      { id: "all", name: "All" },
+      ...categories.map((category) => ({ id: String(category.id), name: category.name }))
+    ].map((category) => `
+      <button class="protocol-category-pill" type="button"
+        data-protocol-category="${escapeHtml(category.id)}"
+        aria-pressed="${selectedCategoryId === category.id}">
+        ${escapeHtml(category.name)}
+      </button>`).join("");
+    categoryPills.hidden = false;
   }
 
   input.addEventListener("input", applySearch);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
+    applySearch();
+  });
+  categoryPills?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-protocol-category]");
+    if (!button) return;
+    selectedCategoryId = button.dataset.protocolCategory;
+    categoryPills.querySelectorAll("[data-protocol-category]").forEach((pill) => {
+      pill.setAttribute("aria-pressed", String(pill === button));
+    });
     applySearch();
   });
   grid.addEventListener("click", (event) => {
@@ -103,9 +137,12 @@
   });
 
   async function loadMedia() {
+    const columns = pageKey === "protocol"
+      ? "id,page_key,title,media_url,media_type,sort_order,created_at,category_id"
+      : "id,page_key,title,media_url,media_type,sort_order,created_at";
     const { data, error } = await supabaseClient
       .from("info_page_media")
-      .select("id,page_key,title,media_url,media_type,sort_order,created_at")
+      .select(columns)
       .eq("page_key", pageKey)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false });
@@ -119,5 +156,25 @@
     applySearch();
   }
 
-  loadMedia();
+  async function loadCategories() {
+    if (pageKey !== "protocol" || !categoryPills) return;
+    const { data, error } = await supabaseClient
+      .from("protocol_media_categories")
+      .select("id,name,sort_order")
+      .eq("is_visible", true)
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true });
+
+    if (error) {
+      console.error("Could not load Protocol categories:", error.message);
+      categoryLoadError = "Categories could not be loaded. Showing all available media.";
+      categories = [];
+    } else {
+      categories = data || [];
+    }
+    renderCategoryPills();
+    applySearch();
+  }
+
+  Promise.all([loadCategories(), loadMedia()]);
 })();
