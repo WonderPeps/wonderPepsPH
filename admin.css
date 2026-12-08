@@ -2583,7 +2583,7 @@ html { font-size: 112.5%; }
 }
 @media (max-width: 600px) {
   .order-product-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; }
-  .order-product-row-configured {
+  .order-product-row.order-product-row-configured {
     box-sizing: border-box;
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
