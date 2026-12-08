@@ -2597,6 +2597,7 @@ async function loadStoreMenuItems() {
     console.error("Could not load menu items:", error.message);
     storeMenuItems.innerHTML = featuredPages +
       `<p class="empty">Other menu items could not be loaded.</p>`;
+    syncStorefrontQuickLinks([]);
     return;
   }
 
@@ -2631,6 +2632,45 @@ async function loadStoreMenuItems() {
 
   storeMenuItems.innerHTML = featuredPages +
     (managedMenu || `<p class="empty">No other menu items available.</p>`);
+  syncStorefrontQuickLinks(items);
+}
+
+function syncStorefrontQuickLinks(items) {
+  const drawerLinks = [...storeMenuItems.querySelectorAll(".store-menu-page-link")];
+  const infoMenuItems = new Map(items
+    .filter((item) => ["coa", "protocol"].includes(String(item.label || "").trim().toLowerCase()))
+    .map((item) => [String(item.label).trim().toLowerCase(), item]));
+
+  drawerLinks.forEach((link) => {
+    const label = link.querySelector(".store-menu-label")?.textContent.trim().toLowerCase();
+    const menuItem = infoMenuItems.get(label);
+    if (!menuItem) return;
+
+    link.href = menuItem.url;
+    if (menuItem.open_new_tab) {
+      link.target = "_blank";
+      link.rel = "noopener";
+    } else {
+      link.removeAttribute("target");
+      link.removeAttribute("rel");
+    }
+  });
+
+  document.querySelectorAll("[data-quick-link]").forEach((quickLink) => {
+    const label = quickLink.dataset.quickLink;
+    const sourceLink = infoMenuItems.has(label) && drawerLinks.find((link) =>
+      link.querySelector(".store-menu-label")?.textContent.trim().toLowerCase() === label);
+    if (!sourceLink) {
+      quickLink.hidden = true;
+      return;
+    }
+
+    quickLink.href = sourceLink.href;
+    quickLink.target = sourceLink.target;
+    if (sourceLink.rel) quickLink.rel = sourceLink.rel;
+    else quickLink.removeAttribute("rel");
+    quickLink.hidden = false;
+  });
 }
 
 function getStoreMenuIcon(item) {
