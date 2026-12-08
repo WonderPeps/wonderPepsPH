@@ -3241,6 +3241,10 @@ function renderOrderItemCustomizations(item) {
                 <strong>${escapeHtml(addon.name || "Add-on")}</strong>
                 <small>Quantity: ${quantity} per product${productQuantity > 1 ? ` · ${quantity * productQuantity} total for ${productQuantity} products` : ""}</small>
               </div>
+              <div class="order-addon-mobile-summary">
+                <span><small>Qty:</small><strong>${quantity * productQuantity}</strong></span>
+                <span><small>Total:</small><strong>${priceLabel(lineTotal)}</strong></span>
+              </div>
               <div class="order-addon-prices">
                 <span><small>Unit price</small><strong>${priceLabel(unitPrice)}</strong></span>
                 ${productQuantity > 1

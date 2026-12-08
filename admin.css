@@ -851,6 +851,7 @@
 .order-addon-name { display: grid; gap: 3px; min-width: 0; }
 .order-addon-name strong { color: #573d4d; font-size: .92rem; overflow-wrap: anywhere; }
 .order-addon-name small { color: #765f6d; font-size: .82rem; line-height: 1.4; }
+.order-addon-mobile-summary { display: none; }
 .order-addon-prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 6px 12px; }
 .order-addon-prices > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; padding: 6px 9px; border: 1px solid #f3e1e8; border-radius: 8px; background: rgba(255,255,255,.82); }
 .order-addon-prices small { color: #806b77; font-size: .76rem; font-weight: 650; }
@@ -2614,16 +2615,19 @@ html { font-size: 112.5%; }
   .order-config-choice,
   .order-addon-name,
   .order-addon-name small { min-width: 0; overflow-wrap: anywhere; }
-  .order-addon-prices { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .order-addon-prices > span {
+  .order-config-addons-section .order-config-addon { gap: 3px; padding: 7px 0; }
+  .order-config-addons-section .order-addon-name small,
+  .order-config-addons-section .order-addon-prices { display: none; }
+  .order-config-addons-section .order-addon-mobile-summary {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
     min-width: 0;
-    padding: 6px 0;
-    border: 0;
-    border-bottom: 1px solid #f4e3e9;
-    border-radius: 0;
-    background: transparent;
   }
-  .order-addon-prices > span:last-child { border-bottom: 0; }
+  .order-addon-mobile-summary > span { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+  .order-addon-mobile-summary > span:last-child { justify-content: flex-end; text-align: right; }
+  .order-addon-mobile-summary small { color: #806b77; font-size: .78rem; font-weight: 650; }
+  .order-addon-mobile-summary strong { color: #8f3b62; font-size: .86rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 }
 
 .options-admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; border-bottom: 1px solid #f1d8e2; }
