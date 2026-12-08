@@ -205,6 +205,10 @@
     });
     updateAddonSummary();
     dialog.querySelector("[data-options-close]").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      document.documentElement.classList.remove("product-options-open");
+      document.body.classList.remove("product-options-open");
+    }, { once: true });
     dialog.querySelector("[data-options-save]").addEventListener("click", () => {
       const optionSelections = [];
       for (const group of config.groups) {
@@ -249,6 +253,8 @@
       onSave({ optionSelections, addonSelections, quantity: chosenQuantity });
     });
     dialog.showModal();
+    document.documentElement.classList.add("product-options-open");
+    document.body.classList.add("product-options-open");
   }
 
   function refreshCartItem(item) {

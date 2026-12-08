@@ -393,6 +393,12 @@ body.storefront-page.page-scroll-locked {
   overscroll-behavior: none;
 }
 
+html.product-options-open,
+body.storefront-page.product-options-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .storefront-page button,
 .storefront-page a,
 .storefront-page input,
@@ -2634,6 +2640,7 @@ body.storefront-page.page-scroll-locked {
   width: min(560px, calc(100% - 32px));
   max-width: 560px;
   max-height: min(88vh, 760px);
+  overflow: hidden;
   padding: 0;
   border: 0;
   border-radius: 22px;
@@ -2641,12 +2648,26 @@ body.storefront-page.page-scroll-locked {
   color: #493541;
   box-shadow: 0 24px 80px #38202b40;
 }
+.product-options-dialog[open] { display: flex; flex-direction: column; }
 .product-options-dialog::backdrop { background: #24182080; }
-.product-options-card { display: grid; gap: 16px; max-height: inherit; padding: 20px; }
+.product-options-card { display: flex; min-height: 0; flex-direction: column; gap: 16px; max-height: inherit; padding: 20px; }
 .product-options-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .product-options-header h2 { margin: 3px 0 0; color: #572b40; }
 .product-options-product { margin: 0; font-weight: 750; color: #743d54; }
-.product-options-content { display: grid; gap: 16px; overflow-y: auto; overscroll-behavior: contain; }
+.product-options-content {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  gap: 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.product-options-content::-webkit-scrollbar { display: none; }
 .product-option-group { display: grid; gap: 9px; padding: 13px; border: 1px solid #f2d5e0; border-radius: 16px; background: #fffafd; }
 .product-option-heading h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0; font-size: .96rem; color: #60354a; }
 .product-option-heading p { margin: 5px 0 0; color: #816777; font-size: .84rem; line-height: 1.45; }
