@@ -2576,11 +2576,11 @@ async function loadStoreMenuItems() {
   const featuredPages = `
     <section class="store-menu-section store-menu-featured" aria-label="Shop information">
       <div class="store-menu-links">
-        <a class="store-menu-link store-menu-page-link" href="coa.html">
+        <a class="store-menu-link store-menu-page-link" data-storefront-quick-link="coa" href="coa.html">
           <span class="store-menu-label">COA</span>
           <span class="store-menu-arrow" aria-hidden="true">›</span>
         </a>
-        <a class="store-menu-link store-menu-page-link" href="protocol.html">
+        <a class="store-menu-link store-menu-page-link" data-storefront-quick-link="protocol" href="protocol.html">
           <span class="store-menu-label">Protocol</span>
           <span class="store-menu-arrow" aria-hidden="true">›</span>
         </a>
@@ -2597,7 +2597,7 @@ async function loadStoreMenuItems() {
     console.error("Could not load menu items:", error.message);
     storeMenuItems.innerHTML = featuredPages +
       `<p class="empty">Other menu items could not be loaded.</p>`;
-    syncStorefrontQuickLinks([]);
+    syncStorefrontQuickLinks();
     return;
   }
 
@@ -2632,34 +2632,17 @@ async function loadStoreMenuItems() {
 
   storeMenuItems.innerHTML = featuredPages +
     (managedMenu || `<p class="empty">No other menu items available.</p>`);
-  syncStorefrontQuickLinks(items);
+  syncStorefrontQuickLinks();
 }
 
-function syncStorefrontQuickLinks(items) {
-  const drawerLinks = [...storeMenuItems.querySelectorAll(".store-menu-page-link")];
-  const infoMenuItems = new Map(items
-    .filter((item) => ["coa", "protocol"].includes(String(item.label || "").trim().toLowerCase()))
-    .map((item) => [String(item.label).trim().toLowerCase(), item]));
-
-  drawerLinks.forEach((link) => {
-    const label = link.querySelector(".store-menu-label")?.textContent.trim().toLowerCase();
-    const menuItem = infoMenuItems.get(label);
-    if (!menuItem) return;
-
-    link.href = menuItem.url;
-    if (menuItem.open_new_tab) {
-      link.target = "_blank";
-      link.rel = "noopener";
-    } else {
-      link.removeAttribute("target");
-      link.removeAttribute("rel");
-    }
-  });
-
-  document.querySelectorAll("[data-quick-link]").forEach((quickLink) => {
+function syncStorefrontQuickLinks() {
+  const drawerLinks = [...storeMenuItems.querySelectorAll("[data-storefront-quick-link]")];
+  const quickLinks = [...document.querySelectorAll("[data-quick-link]")];
+  let visibleCount = 0;
+  quickLinks.forEach((quickLink) => {
     const label = quickLink.dataset.quickLink;
-    const sourceLink = infoMenuItems.has(label) && drawerLinks.find((link) =>
-      link.querySelector(".store-menu-label")?.textContent.trim().toLowerCase() === label);
+    const sourceLink = drawerLinks.find((link) =>
+      link.dataset.storefrontQuickLink === label);
     if (!sourceLink) {
       quickLink.hidden = true;
       return;
@@ -2670,7 +2653,9 @@ function syncStorefrontQuickLinks(items) {
     if (sourceLink.rel) quickLink.rel = sourceLink.rel;
     else quickLink.removeAttribute("rel");
     quickLink.hidden = false;
+    visibleCount += 1;
   });
+  document.querySelector(".storefront-quick-links").hidden = visibleCount === 0;
 }
 
 function getStoreMenuIcon(item) {
