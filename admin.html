@@ -832,6 +832,14 @@ Hero eyebrow
           <input name="deposit_percentage" type="number" min="0" max="100" step="1" />
         </label>
 
+        <fieldset class="payment-courier-fieldset" id="advanceFeeSettings" hidden>
+          <legend>Advance fee payment (COD)</legend>
+          <p class="tiny-note">Choose fees to pay before shipping. Existing deposit settings still apply.</p>
+          <div class="payment-courier-options">
+            <label class="payment-courier-option"><input name="advance_shipping_fee" type="checkbox" /> Require shipping fee in advance</label>
+            <label class="payment-courier-option"><input name="advance_cod_fee" type="checkbox" /> Require COD fee in advance</label>
+          </div>
+        </fieldset>
         <label>
           Visible
           <input name="is_visible" type="checkbox" checked />
@@ -870,7 +878,7 @@ Hero eyebrow
 <script src="supabase.js"></script>
 <script src="variants.js?v=clean-console-v1"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-<script src="admin.js?v=orders-mobile-cards-v3"></script>
+<script src="admin.js?v=orders-mobile-cards-v3-advance-fees-v1"></script>
 <script src="admin-ui.js?v=stable-section-nav-v2"></script>
 <script src="admin-info-media.js?v=protocol-categories-v1"></script>
 <script src="discount-management.js?v=1"></script>

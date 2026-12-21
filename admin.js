@@ -1920,6 +1920,7 @@ function openPaymentMethodModal(isEdit = false) {
 function closePaymentMethodDialog() {
   paymentMethodModal.close();
   paymentMethodForm.reset();
+  syncAdvanceFeeSettings();
   paymentMethodForm.elements.id.value = "";
   resetPaymentMethodQrState();
 }
@@ -1935,6 +1936,9 @@ function populatePaymentMethodForm(method) {
   paymentMethodForm.elements.reference_required.checked = method.reference_required;
   paymentMethodForm.elements.deposit_required.checked = method.deposit_required;
   paymentMethodForm.elements.deposit_percentage.value = method.deposit_percentage ?? "";
+  paymentMethodForm.elements.advance_shipping_fee.checked = method.advance_shipping_fee === true;
+  paymentMethodForm.elements.advance_cod_fee.checked = method.advance_cod_fee === true;
+  syncAdvanceFeeSettings();
   paymentMethodForm.elements.is_visible.checked = method.is_visible;
   paymentMethodForm.elements.sort_order.value = method.sort_order ?? 0;
   renderPaymentMethodQrPreview({ currentUrl: method.qr_url || null, removeQr: false, file: null });
@@ -1942,6 +1946,7 @@ function populatePaymentMethodForm(method) {
 
 addPaymentMethodBtn.addEventListener("click", () => {
   paymentMethodForm.reset();
+  syncAdvanceFeeSettings();
   paymentMethodForm.elements.id.value = "";
   paymentMethodModalTitle.textContent = "Add payment method";
   resetPaymentMethodQrState();
@@ -2002,6 +2007,12 @@ paymentMethodQrInput?.addEventListener("change", (event) => {
   });
 });
 
+function syncAdvanceFeeSettings() {
+  const cod = /cash\s*on\s*delivery|\bcod\b/i.test(paymentMethodForm.elements.payment_name.value);
+  document.querySelector("#advanceFeeSettings").hidden = !cod;
+}
+paymentMethodForm.elements.payment_name.addEventListener("input", syncAdvanceFeeSettings);
+
 paymentMethodForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -2018,6 +2029,8 @@ paymentMethodForm.addEventListener("submit", async (event) => {
     cod_fee: Math.max(0, Number(formData.get("cod_fee") || 0)),
     receipt_required: formData.get("receipt_required") === "on",
     reference_required: formData.get("reference_required") === "on",
+    advance_shipping_fee: /cash\s*on\s*delivery|\bcod\b/i.test(String(formData.get("payment_name"))) && formData.get("advance_shipping_fee") === "on",
+    advance_cod_fee: /cash\s*on\s*delivery|\bcod\b/i.test(String(formData.get("payment_name"))) && formData.get("advance_cod_fee") === "on",
     deposit_required: formData.get("deposit_required") === "on",
     deposit_percentage:
   formData.get("deposit_percentage") !== ""
@@ -3733,6 +3746,7 @@ function renderOrders(ordersToRender) {
 
     ${Number(order.payment_fee || 0) > 0 ? `<div class="order-total-line"><span>COD fee</span><span>${formatCurrency(order.payment_fee)}</span></div>` : ""}
 
+    ${order.advance_payment_due != null ? `<div class="order-total-line"><span>Required advance payment</span><strong>${formatCurrency(order.advance_payment_due)}</strong></div><div class="order-total-line"><span>COD amount to collect</span><strong>${formatCurrency(Number(order.total || 0) - Number(order.advance_payment_due))}</strong></div>` : ""}
     <div class="order-grand-total">
       <span>TOTAL</span>
       <strong>${formatCurrency(order.total || 0)}</strong>
