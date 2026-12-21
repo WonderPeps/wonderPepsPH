@@ -3021,3 +3021,23 @@ html { font-size: 112.5%; }
   #productOptionsSection .options-form-actions { gap: 12px; }
   #productOptionsSection .options-admin-actions button { font-size: .7rem; }
 }
+
+/* Payment label in the order header, visible even when the card is collapsed. */
+.admin-page #ordersList .order-card-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+
+.admin-page #ordersList .order-payment-label {
+  font-size: .75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.admin-page #ordersList .order-payment-label.is-paid { color: #177345; }
+.admin-page #ordersList .order-payment-label.is-cod { color: #bf303e; }

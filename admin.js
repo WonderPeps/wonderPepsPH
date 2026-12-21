@@ -3554,6 +3554,24 @@ async function deleteOrderPermanently(id, order) {
   }
 }
 
+function getOrderPaymentLabel(order) {
+  const method = String(order.payment_method || "").trim();
+  if (/cash\s*on\s*delivery|\bcod\b/i.test(method)) {
+    return { text: "COD", className: "is-cod" };
+  }
+
+  // amount_paid is initially recorded at checkout, before admin verification.
+  // Only show Paid for a confirmed, fully paid non-COD order.
+  const approved = String(order.payment_status || "").trim().toLowerCase() === "approved";
+  const total = Number(order.total);
+  const paid = Number(order.amount_paid);
+  if (approved && method && Number.isFinite(total) && total > 0 &&
+      Number.isFinite(paid) && Math.round(paid * 100) >= Math.round(total * 100)) {
+    return { text: "Paid", className: "is-paid" };
+  }
+  return null;
+}
+
 function renderOrders(ordersToRender) {
   if (!ordersToRender.length) {
     ordersList.innerHTML =
@@ -3650,12 +3668,13 @@ function renderOrders(ordersToRender) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-");
     const customerNote = String(order.notes || "").trim();
+    const paymentLabel = getOrderPaymentLabel(order);
 
     return `
         <article class="order-card">
             <header class="order-card-header">
               <div>
-                <span class="order-card-label">Order</span>
+                <span class="order-card-label">Order${paymentLabel ? ` <span class="order-payment-label ${paymentLabel.className}">${paymentLabel.text}</span>` : ""}</span>
                 <strong class="order-reference">${escapeHtml(getOrderReferenceLabel(order))}</strong>
               </div>
               <time class="order-date">${escapeHtml(orderedAt)}</time>
