@@ -1671,13 +1671,13 @@ function renderCheckoutOrderSummary() {
     const selectedAddons = (item.addonSelections || []).map((addon) =>
       `${escapeHtml(addon.name)} × ${addon.quantity == null ? 1 : Number(addon.quantity)} (+${formatCurrency(addon.unit_price)} each)`);
     const addonQuantityNote = Number(item.quantity || 0) > 1 && selectedAddons.length
-      ? `<span class="checkout-summary-details">Add-on quantities are per product unit; applied to ${Number(item.quantity)} units.</span>`
+      ? `<span class="checkout-summary-details">Extra item quantities are per product unit; applied to ${Number(item.quantity)} units.</span>`
       : "";
     return `<article class="checkout-summary-item">
       <div><strong>${escapeHtml(product.name)} × ${Number(item.quantity || 0)}</strong><strong>${formatCurrency((basePrice + addonTotal) * Number(item.quantity || 0))}</strong></div>
       ${item.variantName ? `<span class="checkout-summary-details">Variant: ${escapeHtml(item.variantName)}</span>` : ""}
       ${options.length ? `<span class="checkout-summary-details">${options.join(" · ")}</span>` : ""}
-      ${selectedAddons.length ? `<span class="checkout-summary-details checkout-summary-addon">Add-ons: ${selectedAddons.join(" · ")}</span>` : ""}
+      ${selectedAddons.length ? `<span class="checkout-summary-details checkout-summary-addon">Extra Items: ${selectedAddons.join(" · ")}</span>` : ""}
       ${addonQuantityNote}
     </article>`;
   }).join("");
@@ -1725,9 +1725,9 @@ const addonUnitTotal = getAddonUnitTotal(item);
 const optionLabels = (item.optionSelections || []).map((selection) =>
   `${escapeHtml(selection.group_name || "Option")}: ${escapeHtml(selection.choice_name || "")}`);
 const addonLabels = (item.addonSelections || []).map((addon) =>
-  `${escapeHtml(addon.name || "Add-on")} × ${addon.quantity == null ? 1 : Number(addon.quantity)} (+${formatCurrency(addon.unit_price)} each)`);
+  `${escapeHtml(addon.name || "Extra item")} × ${addon.quantity == null ? 1 : Number(addon.quantity)} (+${formatCurrency(addon.unit_price)} each)`);
 const addonQuantityNote = Number(item.quantity || 0) > 1 && addonLabels.length
-  ? `<p>Add-on quantities are per product unit; applied to ${Number(item.quantity)} units.</p>`
+  ? `<p>Extra item quantities are per product unit; applied to ${Number(item.quantity)} units.</p>`
   : "";
       return `
         <article class="cart-item cart-item-configured">
