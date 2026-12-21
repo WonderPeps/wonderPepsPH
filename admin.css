@@ -3041,3 +3041,21 @@ html { font-size: 112.5%; }
 
 .admin-page #ordersList .order-payment-label.is-paid { color: #177345; }
 .admin-page #ordersList .order-payment-label.is-cod { color: #bf303e; }
+
+/* Advance fee badges inside order totals only. */
+.admin-page #ordersList .order-fee-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 5px;
+}
+
+.admin-page #ordersList .order-advance-fee-label {
+  font-size: .68rem;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.admin-page #ordersList .order-advance-fee-label.is-paid { color: #177345; }
+.admin-page #ordersList .order-advance-fee-label.is-required { color: #966017; }
