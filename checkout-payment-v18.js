@@ -287,6 +287,18 @@ function isCashOnDeliveryMethod(method = selectedPaymentMethod) {
   );
 }
 
+function calculatePaymentSplit(method, subtotal, shippingFee, codFee) {
+  const isCod = isCashOnDeliveryMethod(method);
+  const advanceFees = isCod && (method.advance_shipping_fee === true || method.advance_cod_fee === true);
+  const legacyCod = isCod && !method.deposit_required && !method.receipt_required && !method.reference_required;
+  const percent = Math.min(100, Math.max(0, Number(method.deposit_percentage || 0)));
+  const total = roundToTwo(subtotal + shippingFee + codFee);
+  const amountDueNow = advanceFees
+    ? roundToTwo((method.deposit_required ? subtotal * percent / 100 : 0) + (method.advance_shipping_fee ? shippingFee : 0) + (method.advance_cod_fee ? codFee : 0))
+    : legacyCod ? 0 : method.deposit_required ? roundToTwo(subtotal * percent / 100 + shippingFee) : roundToTwo(subtotal + shippingFee);
+  return { advanceFees, amountDueNow, remainingBalance: roundToTwo(total - amountDueNow), payOnDeliveryOnly: advanceFees ? amountDueNow === 0 : legacyCod };
+}
+
 function showStoreNotice(message, type = "warning", title = "Just a moment 🌸") {
   let notice = document.getElementById("storeNotice");
 
@@ -1978,7 +1990,7 @@ function renderPaymentMethods() {
   paymentMethodsList.innerHTML = availableMethods
     .map((method) => {
       const isSelected = selectedPaymentMethod && String(selectedPaymentMethod.id) === String(method.id);
-      const depositText = method.deposit_required
+      const depositText = isCashOnDeliveryMethod(method) && (method.advance_shipping_fee || method.advance_cod_fee) ? "Advance payment + COD" : method.deposit_required
         ? `${Number(method.deposit_percentage || 0)}% deposit`
         : "Full payment";
 
@@ -2147,17 +2159,6 @@ function openPaymentStep() {
   }
 
   const isCashOnDelivery = isCashOnDeliveryMethod();
-  const payOnDeliveryOnly = isCashOnDelivery
-    && !selectedPaymentMethod.deposit_required
-    && !selectedPaymentMethod.receipt_required
-    && !selectedPaymentMethod.reference_required;
-
-  if (selectedShippingMethod.method_type === "external" && payOnDeliveryOnly) {
-    showCheckoutError(`Shopee and TikTok shipping require the item to be paid first. Please choose an online payment method.`);
-    paymentMethodSection?.scrollIntoView({ behavior: "smooth", block: "center" });
-    return;
-  }
-
   const subtotal = calculateSubtotal();
   const shippingFee = getSelectedShippingFee();
   const codFee = isCashOnDelivery
@@ -2165,31 +2166,31 @@ function openPaymentStep() {
     : 0;
   const total = roundToTwo(subtotal + shippingFee + codFee);
   const depositPercentage = Number(selectedPaymentMethod.deposit_percentage || 0);
-  // A deposit covers the selected percentage of the products, plus the full
-  // delivery charge. Shipping should never be left for the remaining balance.
-  const amountDueNow = payOnDeliveryOnly
-    ? 0
-    : selectedPaymentMethod.deposit_required
-    ? roundToTwo(subtotal * (depositPercentage / 100) + shippingFee)
-    : roundToTwo(subtotal + shippingFee);
-  const remainingBalance = roundToTwo(total - amountDueNow);
-  const instructions = selectedPaymentMethod.short_description || "Please follow the payment instructions provided.";
-  const qrUrl = selectedPaymentMethod.qr_url && String(selectedPaymentMethod.qr_url).trim();
-  const requiresReceipt = Boolean(selectedPaymentMethod.receipt_required);
-  const requiresReference = Boolean(selectedPaymentMethod.reference_required);
-  const amountDueLabel = isCashOnDelivery && selectedPaymentMethod.deposit_required
+  const { advanceFees, amountDueNow, remainingBalance, payOnDeliveryOnly } = calculatePaymentSplit(selectedPaymentMethod, subtotal, shippingFee, codFee);
+  if (selectedShippingMethod.method_type === "external" && (payOnDeliveryOnly || advanceFees)) {
+    showCheckoutError("Please choose an online payment method for external shipping.");
+    return;
+  }
+  const instructions = advanceFees ? (amountDueNow > 0 ? "Please settle the advance payment before shipping." : "Pay when your parcel arrives.") : selectedPaymentMethod.short_description || "Please follow the payment instructions provided.";
+  const qrUrl = !(advanceFees && payOnDeliveryOnly) && selectedPaymentMethod.qr_url && String(selectedPaymentMethod.qr_url).trim();
+  const requiresReceipt = Boolean(selectedPaymentMethod.receipt_required) && !(advanceFees && payOnDeliveryOnly);
+  const requiresReference = Boolean(selectedPaymentMethod.reference_required) && !(advanceFees && payOnDeliveryOnly);
+  const amountDueLabel = advanceFees ? "Pay now" : isCashOnDelivery && selectedPaymentMethod.deposit_required
     ? `Pay now (${depositPercentage}% deposit + shipping)`
     : "Amount due now";
+  const highlightPayNow = isCashOnDelivery && !payOnDeliveryOnly;
   const amountDueRow = payOnDeliveryOnly
     ? ""
-    : `<div class="cart-summary payment-row payment-due-row"><div><span>${escapeHtml(amountDueLabel)}</span><strong>${formatCurrency(amountDueNow)}</strong></div></div>`;
-  const remainingBalanceRow = selectedPaymentMethod.deposit_required || payOnDeliveryOnly
-    ? `<div class="cart-summary payment-row payment-total-row"><div><span>${isCashOnDelivery ? "Pay upon delivery" : "Remaining balance"}</span><strong>${formatCurrency(remainingBalance)}</strong></div></div>`
+    : `<div class="cart-summary payment-row payment-due-row${highlightPayNow ? " payment-total-row" : ""}"><div><span>${escapeHtml(amountDueLabel)}</span><strong>${formatCurrency(amountDueNow)}</strong></div></div>`;
+  const remainingBalanceRow = advanceFees || selectedPaymentMethod.deposit_required || payOnDeliveryOnly
+    ? `<div class="cart-summary payment-row${highlightPayNow ? "" : " payment-total-row"}"><div><span>${isCashOnDelivery ? "Pay upon delivery" : "Remaining balance"}</span><strong>${formatCurrency(remainingBalance)}</strong></div></div>`
     : "";
   const codFeeRow = isCashOnDelivery && codFee > 0
     ? `<div class="cart-summary payment-row payment-cod-row"><div><span>COD fee</span><strong>${formatCurrency(codFee)}</strong></div></div>`
     : "";
-  const paymentBalanceRows = `${amountDueRow}${remainingBalanceRow}`;
+  const paymentBalanceRows = highlightPayNow
+    ? `${remainingBalanceRow}${amountDueRow}`
+    : `${amountDueRow}${remainingBalanceRow}`;
   const noteIsVisible = selectedPaymentMethod.instructions_visible !== false;
   const customInstructions = String(selectedPaymentMethod.instructions || "").trim();
   const formatBuyerNote = (value) => String(value || "")
@@ -2198,6 +2199,8 @@ function openPaymentStep() {
     .replaceAll("{shipping_fee}", formatCurrency(shippingFee));
   const buyerPaymentNote = !noteIsVisible
     ? ""
+    : advanceFees
+    ? `Pay ${formatCurrency(amountDueNow)} now and ${formatCurrency(remainingBalance)} upon delivery.${requiresReceipt ? " Upload your payment receipt." : ""}`
     : payOnDeliveryOnly
     ? formatBuyerNote(customInstructions || "No payment or receipt is required now. Pay {total} when your courier delivers the order.")
     : isCashOnDelivery
@@ -2359,19 +2362,10 @@ const formattedAddress = [
     const paymentMethodName = String(
       selectedPaymentMethod?.payment_name || formData.get("payment") || ""
     ).trim();
-    const payOnDeliveryOnly = isCashOnDelivery
-      && !selectedPaymentMethod?.deposit_required
-      && !selectedPaymentMethod?.receipt_required
-      && !selectedPaymentMethod?.reference_required;
-    const amountDueNow = payOnDeliveryOnly
-      ? 0
-      : selectedPaymentMethod?.deposit_required
-      ? roundToTwo(
-          subtotal * (Number(selectedPaymentMethod.deposit_percentage || 0) / 100) + shippingFee
-        )
-      : roundToTwo(subtotal + shippingFee);
-    const requiresReceipt = Boolean(selectedPaymentMethod?.receipt_required);
-    const requiresReference = Boolean(selectedPaymentMethod?.reference_required);
+    const { advanceFees, amountDueNow, payOnDeliveryOnly } = calculatePaymentSplit(selectedPaymentMethod, subtotal, shippingFee, codFee);
+    if (selectedShippingMethod.method_type === "external" && (payOnDeliveryOnly || advanceFees)) throw new Error("Choose an online payment method for external shipping.");
+    const requiresReceipt = Boolean(selectedPaymentMethod?.receipt_required) && !(advanceFees && payOnDeliveryOnly);
+    const requiresReference = Boolean(selectedPaymentMethod?.reference_required) && !(advanceFees && payOnDeliveryOnly);
     const referenceInput = paymentStepContent?.querySelector("#paymentReferenceInput");
     const referenceNumber = requiresReference
       ? String(referenceInput?.value || "").trim()

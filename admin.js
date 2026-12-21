@@ -243,9 +243,8 @@ async function showAdmin() {
     loadSettings(),
     loadProducts(),
     loadMenuItems(),
-    loadPaymentMethods(),
-    loadShippingSettings(),
-    loadOrders()
+    loadPaymentMethods().then(() => loadOrders()),
+    loadShippingSettings()
   ]);
   await loadAdminAccounts();
 }
@@ -1920,6 +1919,7 @@ function openPaymentMethodModal(isEdit = false) {
 function closePaymentMethodDialog() {
   paymentMethodModal.close();
   paymentMethodForm.reset();
+  syncAdvanceFeeSettings();
   paymentMethodForm.elements.id.value = "";
   resetPaymentMethodQrState();
 }
@@ -1935,6 +1935,9 @@ function populatePaymentMethodForm(method) {
   paymentMethodForm.elements.reference_required.checked = method.reference_required;
   paymentMethodForm.elements.deposit_required.checked = method.deposit_required;
   paymentMethodForm.elements.deposit_percentage.value = method.deposit_percentage ?? "";
+  paymentMethodForm.elements.advance_shipping_fee.checked = method.advance_shipping_fee === true;
+  paymentMethodForm.elements.advance_cod_fee.checked = method.advance_cod_fee === true;
+  syncAdvanceFeeSettings();
   paymentMethodForm.elements.is_visible.checked = method.is_visible;
   paymentMethodForm.elements.sort_order.value = method.sort_order ?? 0;
   renderPaymentMethodQrPreview({ currentUrl: method.qr_url || null, removeQr: false, file: null });
@@ -1942,6 +1945,7 @@ function populatePaymentMethodForm(method) {
 
 addPaymentMethodBtn.addEventListener("click", () => {
   paymentMethodForm.reset();
+  syncAdvanceFeeSettings();
   paymentMethodForm.elements.id.value = "";
   paymentMethodModalTitle.textContent = "Add payment method";
   resetPaymentMethodQrState();
@@ -2002,6 +2006,12 @@ paymentMethodQrInput?.addEventListener("change", (event) => {
   });
 });
 
+function syncAdvanceFeeSettings() {
+  const cod = /cash\s*on\s*delivery|\bcod\b/i.test(paymentMethodForm.elements.payment_name.value);
+  document.querySelector("#advanceFeeSettings").hidden = !cod;
+}
+paymentMethodForm.elements.payment_name.addEventListener("input", syncAdvanceFeeSettings);
+
 paymentMethodForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -2018,6 +2028,8 @@ paymentMethodForm.addEventListener("submit", async (event) => {
     cod_fee: Math.max(0, Number(formData.get("cod_fee") || 0)),
     receipt_required: formData.get("receipt_required") === "on",
     reference_required: formData.get("reference_required") === "on",
+    advance_shipping_fee: /cash\s*on\s*delivery|\bcod\b/i.test(String(formData.get("payment_name"))) && formData.get("advance_shipping_fee") === "on",
+    advance_cod_fee: /cash\s*on\s*delivery|\bcod\b/i.test(String(formData.get("payment_name"))) && formData.get("advance_cod_fee") === "on",
     deposit_required: formData.get("deposit_required") === "on",
     deposit_percentage:
   formData.get("deposit_percentage") !== ""
@@ -3541,6 +3553,80 @@ async function deleteOrderPermanently(id, order) {
   }
 }
 
+function getOrderPaymentLabel(order) {
+  const method = String(order.payment_method || "").trim();
+  if (/cash\s*on\s*delivery|\bcod\b/i.test(method)) {
+    return { text: "COD", className: "is-cod" };
+  }
+
+  // amount_paid is initially recorded at checkout, before admin verification.
+  // Only show Paid for a confirmed, fully paid non-COD order.
+  const approved = String(order.payment_status || "").trim().toLowerCase() === "approved";
+  const total = Number(order.total);
+  const paid = Number(order.amount_paid);
+  if (approved && method && Number.isFinite(total) && total > 0 &&
+      Number.isFinite(paid) && Math.round(paid * 100) >= Math.round(total * 100)) {
+    return { text: "Paid", className: "is-paid" };
+  }
+  return method ? { text: method, className: "is-method" } : null;
+}
+
+// Use the order's recorded advance amount rather than assuming every COD
+// order used today's advance-payment rules.
+function getOrderAdvanceFeeSummary(order, itemSubtotal, methods = paymentMethods) {
+  const toCents = (value) => Math.round(Number(value) * 100);
+  const fullTotal = Number(order.total || 0);
+  const unchanged = { shippingRequired: false, codRequired: false, total: fullTotal, matched: false, deposit: 0 };
+  const methodName = String(order.payment_method || "").trim();
+  if (!/cash\s*on\s*delivery|\bcod\b/i.test(methodName) ||
+      order.advance_payment_due == null) return unchanged;
+
+  const matches = methods.filter(method =>
+    order.payment_method_id != null
+      ? String(method.id) === String(order.payment_method_id)
+      : String(method.payment_name || "").trim().toLowerCase() === methodName.toLowerCase()
+  );
+  // If the payment method no longer exists or the name is ambiguous, do not
+  // invent an advance-fee split.
+  if (matches.length !== 1) return unchanged;
+  const method = matches[0];
+  const shippingRequired = method.advance_shipping_fee === true;
+  const codRequired = method.advance_cod_fee === true;
+  if (!shippingRequired && !codRequired) return unchanged;
+
+  const shipping = toCents(order.shipping_fee || 0);
+  const cod = toCents(order.payment_fee || 0);
+  const subtotal = toCents(order.subtotal ?? itemSubtotal);
+  const total = toCents(fullTotal);
+  const advance = toCents(order.advance_payment_due);
+  const percent = method.deposit_required
+    ? Math.min(100, Math.max(0, Number(method.deposit_percentage || 0)))
+    : 0;
+  const deposit = Math.round(subtotal * percent / 100);
+  const advanceFees = (shippingRequired ? shipping : 0) + (codRequired ? cod : 0);
+
+  if (![shipping, cod, subtotal, total, advance, deposit].every(Number.isFinite) ||
+      [shipping, cod, subtotal, total, advance, deposit].some(value => value < 0) ||
+      total !== subtotal + shipping + cod ||
+      advance !== advanceFees + deposit) return unchanged;
+
+  return {
+    shippingRequired: shippingRequired && shipping > 0,
+    codRequired: codRequired && cod > 0,
+    total: (total - advanceFees) / 100,
+    matched: advanceFees > 0,
+    deposit: deposit / 100
+  };
+}
+
+function renderOrderAdvanceFeeLabel(required, paymentStatus) {
+  if (!required) return "";
+  const status = String(paymentStatus || "").trim().toLowerCase();
+  if (status === "rejected") return '<span class="order-advance-fee-label is-required">(Not approved)</span>';
+  const title = status === "approved" ? "Fee payment approved" : "Prepaid fee; awaiting payment approval";
+  return `<span class="order-advance-fee-label is-paid" title="${title}">(Paid)</span>`;
+}
+
 function renderOrders(ordersToRender) {
   if (!ordersToRender.length) {
     ordersList.innerHTML =
@@ -3637,12 +3723,14 @@ function renderOrders(ordersToRender) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-");
     const customerNote = String(order.notes || "").trim();
+    const paymentLabel = getOrderPaymentLabel(order);
+    const advanceFeeSummary = getOrderAdvanceFeeSummary(order, orderTotals);
 
     return `
         <article class="order-card">
             <header class="order-card-header">
               <div>
-                <span class="order-card-label">Order</span>
+                <span class="order-card-label">Order${paymentLabel ? ` <span class="order-payment-label ${paymentLabel.className}">${escapeHtml(paymentLabel.text)}</span>` : ""}</span>
                 <strong class="order-reference">${escapeHtml(getOrderReferenceLabel(order))}</strong>
               </div>
               <time class="order-date">${escapeHtml(orderedAt)}</time>
@@ -3727,15 +3815,18 @@ function renderOrders(ordersToRender) {
     </div>
 
     <div class="order-total-line">
-      <span>Shipping</span>
+      <span class="order-fee-name">Shipping ${renderOrderAdvanceFeeLabel(advanceFeeSummary.shippingRequired, paymentStatus)}</span>
       <span>${formatCurrency(order.shipping_fee || 0)}</span>
     </div>
 
-    ${Number(order.payment_fee || 0) > 0 ? `<div class="order-total-line"><span>COD fee</span><span>${formatCurrency(order.payment_fee)}</span></div>` : ""}
+    ${Number(order.payment_fee || 0) > 0 ? `<div class="order-total-line"><span class="order-fee-name">COD fee ${renderOrderAdvanceFeeLabel(advanceFeeSummary.codRequired, paymentStatus)}</span><span>${formatCurrency(order.payment_fee)}</span></div>` : ""}
 
+    ${advanceFeeSummary.matched
+      ? (advanceFeeSummary.deposit > 0 ? `<div class="order-total-line"><span>Product deposit</span><strong>${formatCurrency(advanceFeeSummary.deposit)}</strong></div><div class="order-total-line"><span>COD amount to collect</span><strong>${formatCurrency(Number(order.total || 0) - Number(order.advance_payment_due))}</strong></div>` : "")
+      : (order.advance_payment_due != null ? `<div class="order-total-line"><span>Required advance payment</span><strong>${formatCurrency(order.advance_payment_due)}</strong></div><div class="order-total-line"><span>COD amount to collect</span><strong>${formatCurrency(Number(order.total || 0) - Number(order.advance_payment_due))}</strong></div>` : "")}
     <div class="order-grand-total">
       <span>TOTAL</span>
-      <strong>${formatCurrency(order.total || 0)}</strong>
+      <strong>${formatCurrency(advanceFeeSummary.total)}</strong>
     </div>
   </div>
 </div>
