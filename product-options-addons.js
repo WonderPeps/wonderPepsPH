@@ -100,6 +100,8 @@
 
     const initialOptions = selectedIds(initial?.optionSelections, "choice_id");
     const initialAddons = selectedAddonQuantities(initial?.addonSelections);
+    // Reopen existing selections for editing; new items default to no extras.
+    let showExtras = config.addons.some((addon) => (initialAddons.get(String(addon.id)) || 0) > 0);
     const stock = Math.max(0, Number(initial?.stock ?? product.stock ?? 1));
     const quantity = initial?.quantity == null ? 1 : Number(initial.quantity);
 
@@ -134,7 +136,23 @@
           `).join("")}
           ${config.addons.length ? `
             <section class="product-option-group">
-              <div class="product-option-heading"><h3>Add-ons <span class="product-option-optional">Optional</span></h3><p>Choose add-on quantities for each product unit.</p></div>
+              <div class="product-option-heading">
+                <h3>Extra Items <span class="product-option-optional">Optional</span></h3>
+              </div>
+              <fieldset class="product-extra-choice-group">
+                <legend>Would you like to purchase extra items?</legend>
+                <p>These items are completely optional. You can continue without purchasing any.</p>
+                <label class="product-extra-choice">
+                  <input type="radio" name="extra-items-choice" value="no" ${showExtras ? "" : "checked"} aria-controls="productExtraItems">
+                  <span>No, thank you</span>
+                </label>
+                <label class="product-extra-choice">
+                  <input type="radio" name="extra-items-choice" value="yes" ${showExtras ? "checked" : ""} aria-controls="productExtraItems">
+                  <span>Yes, show extra items</span>
+                </label>
+              </fieldset>
+              <div class="product-extra-items-panel" id="productExtraItems" ${showExtras ? "" : "hidden"}>
+              <p class="product-extra-items-hint">Choose quantities for each product unit.</p>
               <div class="product-addon-list">
                 ${config.addons.map((addon) => `
                   <div class="product-addon-choice" data-addon-id="${escapeHtml(addon.id)}">
@@ -151,6 +169,7 @@
                 `).join("")}
               </div>
               <div class="product-addon-summary" data-addon-summary aria-live="polite"></div>
+              </div>
             </section>
           ` : ""}
           <p class="product-options-error" role="alert" hidden></p>
@@ -185,23 +204,38 @@
       if (!summary) return;
       const perProduct = addonSubtotal();
       const productQuantity = quantity;
-      summary.innerHTML = `<span>Add-ons subtotal per product</span><strong>${money(perProduct)}</strong>${
+      summary.innerHTML = `<span>Extra items subtotal per product</span><strong>${money(perProduct)}</strong>${
         productQuantity > 1
           ? `<small>Applied to ${productQuantity} product units: ${money(perProduct * productQuantity)}</small>`
           : ""
       }`;
     };
-    dialog.querySelectorAll(".product-addon-choice").forEach((row) => {
-      const quantityLabel = row.querySelector("[data-addon-quantity]");
+    const addonRows = [...dialog.querySelectorAll(".product-addon-choice")];
+    const setAddonQuantity = (row, nextQuantity) => {
+      row.querySelector("[data-addon-quantity]").textContent = String(nextQuantity);
+      row.querySelector("[data-addon-decrease]").disabled = nextQuantity === 0;
+      row.querySelector("[data-addon-increase]").disabled = nextQuantity === 99;
+    };
+    addonRows.forEach((row) => {
       const update = (delta) => {
+        if (!showExtras) return;
+        const quantityLabel = row.querySelector("[data-addon-quantity]");
         const nextQuantity = Math.max(0, Math.min(99, Number(quantityLabel.textContent) + delta));
-        quantityLabel.textContent = String(nextQuantity);
-        row.querySelector("[data-addon-decrease]").disabled = nextQuantity === 0;
-        row.querySelector("[data-addon-increase]").disabled = nextQuantity === 99;
+        setAddonQuantity(row, nextQuantity);
         updateAddonSummary();
       };
       row.querySelector("[data-addon-decrease]").addEventListener("click", () => update(-1));
       row.querySelector("[data-addon-increase]").addEventListener("click", () => update(1));
+    });
+    const extraItemsPanel = dialog.querySelector("#productExtraItems");
+    dialog.querySelectorAll('input[name="extra-items-choice"]').forEach((input) => {
+      input.addEventListener("change", () => {
+        if (!input.checked) return;
+        showExtras = input.value === "yes";
+        if (!showExtras) addonRows.forEach((row) => setAddonQuantity(row, 0));
+        extraItemsPanel.hidden = !showExtras;
+        updateAddonSummary();
+      });
     });
     updateAddonSummary();
     dialog.querySelector("[data-options-close]").addEventListener("click", () => dialog.close());
@@ -229,7 +263,7 @@
         });
       }
 
-      const addonSelections = [...dialog.querySelectorAll(".product-addon-choice")]
+      const addonSelections = (showExtras ? addonRows : [])
         .map((row) => {
           const addon = config.addons.find((candidate) => String(candidate.id) === row.dataset.addonId);
           const quantity = Number(row.querySelector("[data-addon-quantity]").textContent);
