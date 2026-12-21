@@ -3041,6 +3041,13 @@ html { font-size: 112.5%; }
 
 .admin-page #ordersList .order-payment-label.is-paid { color: #177345; }
 .admin-page #ordersList .order-payment-label.is-cod { color: #bf303e; }
+.admin-page #ordersList .order-payment-label.is-method {
+  color: #315d99;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 /* Advance fee badges inside order totals only. */
 .admin-page #ordersList .order-fee-name {

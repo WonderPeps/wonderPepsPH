@@ -3568,7 +3568,7 @@ function getOrderPaymentLabel(order) {
       Number.isFinite(paid) && Math.round(paid * 100) >= Math.round(total * 100)) {
     return { text: "Paid", className: "is-paid" };
   }
-  return null;
+  return method ? { text: method, className: "is-method" } : null;
 }
 
 // Use the order's recorded advance amount rather than assuming every COD
@@ -3730,7 +3730,7 @@ function renderOrders(ordersToRender) {
         <article class="order-card">
             <header class="order-card-header">
               <div>
-                <span class="order-card-label">Order${paymentLabel ? ` <span class="order-payment-label ${paymentLabel.className}">${paymentLabel.text}</span>` : ""}</span>
+                <span class="order-card-label">Order${paymentLabel ? ` <span class="order-payment-label ${paymentLabel.className}">${escapeHtml(paymentLabel.text)}</span>` : ""}</span>
                 <strong class="order-reference">${escapeHtml(getOrderReferenceLabel(order))}</strong>
               </div>
               <time class="order-date">${escapeHtml(orderedAt)}</time>
