@@ -2178,16 +2178,19 @@ function openPaymentStep() {
   const amountDueLabel = advanceFees ? "Pay now" : isCashOnDelivery && selectedPaymentMethod.deposit_required
     ? `Pay now (${depositPercentage}% deposit + shipping)`
     : "Amount due now";
+  const highlightPayNow = isCashOnDelivery && !payOnDeliveryOnly;
   const amountDueRow = payOnDeliveryOnly
     ? ""
-    : `<div class="cart-summary payment-row payment-due-row"><div><span>${escapeHtml(amountDueLabel)}</span><strong>${formatCurrency(amountDueNow)}</strong></div></div>`;
+    : `<div class="cart-summary payment-row payment-due-row${highlightPayNow ? " payment-total-row" : ""}"><div><span>${escapeHtml(amountDueLabel)}</span><strong>${formatCurrency(amountDueNow)}</strong></div></div>`;
   const remainingBalanceRow = advanceFees || selectedPaymentMethod.deposit_required || payOnDeliveryOnly
-    ? `<div class="cart-summary payment-row payment-total-row"><div><span>${isCashOnDelivery ? "Pay upon delivery" : "Remaining balance"}</span><strong>${formatCurrency(remainingBalance)}</strong></div></div>`
+    ? `<div class="cart-summary payment-row${highlightPayNow ? "" : " payment-total-row"}"><div><span>${isCashOnDelivery ? "Pay upon delivery" : "Remaining balance"}</span><strong>${formatCurrency(remainingBalance)}</strong></div></div>`
     : "";
   const codFeeRow = isCashOnDelivery && codFee > 0
     ? `<div class="cart-summary payment-row payment-cod-row"><div><span>COD fee</span><strong>${formatCurrency(codFee)}</strong></div></div>`
     : "";
-  const paymentBalanceRows = `${amountDueRow}${remainingBalanceRow}`;
+  const paymentBalanceRows = highlightPayNow
+    ? `${remainingBalanceRow}${amountDueRow}`
+    : `${amountDueRow}${remainingBalanceRow}`;
   const noteIsVisible = selectedPaymentMethod.instructions_visible !== false;
   const customInstructions = String(selectedPaymentMethod.instructions || "").trim();
   const formatBuyerNote = (value) => String(value || "")
